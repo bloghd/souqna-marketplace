@@ -1,3 +1,4 @@
+from django.db.models import Q
 from .models import Profile
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -76,21 +77,34 @@ def search_listings(request):
     condition = request.GET.get('condition')
     min_price = request.GET.get('minPrice')
     max_price = request.GET.get('maxPrice')
+    location = request.GET.get('location', '').strip()
+    sort = request.GET.get('sort', 'newest').strip()
 
     listings = Listing.objects.select_related('seller', 'category').prefetch_related('images')
 
     if keyword:
-        listings = listings.filter(title__icontains=keyword)
+        listings = listings.filter(Q(title__icontains=keyword) | Q(description__icontains=keyword))
     if category_id and str(category_id).isdigit():
         listings = listings.filter(category_id=int(category_id))
     if condition:
         listings = listings.filter(condition=condition)
+    if location:
+        listings = listings.filter(location__icontains=location)
     if min_price and str(min_price).replace('.', '', 1).isdigit():
         listings = listings.filter(price__gte=min_price)
     if max_price and str(max_price).replace('.', '', 1).isdigit():
         listings = listings.filter(price__lte=max_price)
 
-    listings = listings.order_by('-created_at')
+    # معالجة الترتيب
+    if sort == 'price_asc':
+        listings = listings.order_by('price', '-created_at')
+    elif sort == 'price_desc':
+        listings = listings.order_by('-price', '-created_at')
+    elif sort == 'oldest':
+        listings = listings.order_by('created_at')
+    else:
+        listings = listings.order_by('-created_at')
+
     return paginate_queryset_custom(listings, request, ListingSerializer, default_page_size=12)
 
 @api_view(['GET'])

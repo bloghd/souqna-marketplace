@@ -142,3 +142,38 @@ class ListingImageTests(TestCase):
         self.assertFalse(ListingImage.objects.filter(id=self.img1.id).exists())
         self.img2.refresh_from_db()
         self.assertTrue(self.img2.is_primary)
+
+class AdvancedSearchTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(username='searcher', password='Password123!')
+        self.cat = Category.objects.create(name='عقارات', slug='real-estate')
+        self.item1 = Listing.objects.create(
+            seller=self.user, title='شقة للبيع بالفيوم', description='موقع مميز جدا',
+            price=300000, category=self.cat, location='الفيوم'
+        )
+        self.item2 = Listing.objects.create(
+            seller=self.user, title='فيلا راقية', description='حديقة واسعة بالفيوم',
+            price=900000, category=self.cat, location='الفيوم'
+        )
+        self.item3 = Listing.objects.create(
+            seller=self.user, title='شقة بالقاهرة', description='قريبة من المترو',
+            price=500000, category=self.cat, location='القاهرة'
+        )
+
+    def test_search_by_location(self):
+        resp = self.client.get('/api/v1/search/?location=الفيوم')
+        self.assertEqual(resp.status_code, 200)
+        titles = [x['title'] for x in resp.data['data']]
+        self.assertIn('شقة للبيع بالفيوم', titles)
+        self.assertIn('فيلا راقية', titles)
+        self.assertNotIn('شقة بالقاهرة', titles)
+
+    def test_search_ordering_by_price_asc_and_desc(self):
+        resp_asc = self.client.get('/api/v1/search/?sort=price_asc')
+        prices_asc = [float(x['price']) for x in resp_asc.data['data']]
+        self.assertEqual(prices_asc, sorted(prices_asc))
+
+        resp_desc = self.client.get('/api/v1/search/?sort=price_desc')
+        prices_desc = [float(x['price']) for x in resp_desc.data['data']]
+        self.assertEqual(prices_desc, sorted(prices_desc, reverse=True))
