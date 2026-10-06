@@ -4,10 +4,13 @@ from . import safe_views
 
 urlpatterns = [
     path('categories', views.get_categories, name='get_categories'),
+    path('categories/', views.get_categories),
     
-    # Listings paths (accepting with and without trailing slash safely)
     path('listings', views.listings_list, name='listings_list'),
     path('listings/', views.listings_list),
+    
+    path('search', views.search_listings, name='search_listings'),
+    path('search/', views.search_listings),
     
     path('listings/<str:slug>', views.listing_detail, name='listing_detail'),
     path('listings/<str:slug>/', views.listing_detail),
