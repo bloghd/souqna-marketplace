@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard/
+Disallow: /sell/
+Disallow: /messages/
+Disallow: /account/
+
+Sitemap: https://souqna.com/sitemap.xml

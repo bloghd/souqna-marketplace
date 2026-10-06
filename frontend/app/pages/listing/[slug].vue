@@ -1,0 +1,190 @@
+<template>
+  <div v-if="pending" class="animate-pulse space-y-4">
+    <div class="aspect-[4/3] bg-gray-200 rounded-2xl"></div>
+    <div class="h-8 bg-gray-200 rounded w-1/2 mt-4"></div>
+    <div class="h-6 bg-gray-200 rounded w-1/4"></div>
+  </div>
+
+  <div v-else-if="error" class="text-center py-20">
+    <h2 class="text-2xl font-bold text-red-500 mb-2">حدث خطأ</h2>
+    <p class="text-gray-500 mb-6">لم نتمكن من العثور على الإعلان، ربما تم حذفه.</p>
+    <BaseButton to="/">العودة للرئيسية</BaseButton>
+  </div>
+
+  <div v-else-if="listing" class="pb-24 md:pb-0">
+    <!-- Breadcrumbs -->
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-4 overflow-x-auto whitespace-nowrap pb-1">
+      <NuxtLink to="/" class="hover:text-primary-600 transition-colors">الرئيسية</NuxtLink>
+      <Icon name="lucide:chevron-left" class="w-4 h-4 text-gray-400" />
+      <NuxtLink :to="`/category/${listing.category?.slug}`" class="hover:text-primary-600 transition-colors">
+        {{ listing.category?.name || 'جميع الفئات' }}
+      </NuxtLink>
+      <Icon name="lucide:chevron-left" class="w-4 h-4 text-gray-400" />
+      <span class="text-gray-900 font-medium truncate max-w-[200px]">{{ listing.title }}</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+      <!-- القسم الأيمن (التفاصيل) -->
+      <div class="md:col-span-2 space-y-6">
+        <DomainListingGallery :images="listing.images" />
+
+        <!-- كارت السعر والعنوان -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-bold text-gray-900 leading-tight mb-3">{{ listing.title }}</h1>
+              <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500">
+                <span class="flex items-center gap-1.5"><Icon name="lucide:clock" class="w-4 h-4" /> {{ listing.createdAt }}</span>
+                <span class="flex items-center gap-1.5"><Icon name="lucide:map-pin" class="w-4 h-4" /> {{ listing.location }}</span>
+                <span class="flex items-center gap-1.5"><Icon name="lucide:eye" class="w-4 h-4" /> {{ listing.views }} مشاهدة</span>
+              </div>
+            </div>
+
+            <div class="flex gap-2 shrink-0">
+              <button class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors">
+                <Icon name="lucide:share-2" class="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div class="text-3xl font-bold text-primary-700" dir="ltr" style="text-align: right;">
+            {{ Number(listing.price).toLocaleString('ar-EG') }} <span class="text-lg font-normal">ج.م</span>
+          </div>
+        </div>
+
+        <!-- المواصفات -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+          <h2 class="text-lg font-bold text-gray-900 mb-4">المواصفات</h2>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div class="bg-gray-50 p-3 rounded-xl border border-gray-100">
+              <span class="block text-xs text-gray-500 mb-1">الحالة</span>
+              <span class="font-medium text-gray-900">{{ listing.condition }}</span>
+            </div>
+            <div class="bg-gray-50 p-3 rounded-xl border border-gray-100">
+              <span class="block text-xs text-gray-500 mb-1">المدينة</span>
+              <span class="font-medium text-gray-900">{{ listing.location }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- الوصف -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+          <h2 class="text-lg font-bold text-gray-900 mb-4">الوصف</h2>
+          <p class="text-gray-700 leading-relaxed whitespace-pre-line text-[15px]">{{ listing.description }}</p>
+        </div>
+      </div>
+
+      <!-- القسم الأيسر (البائع والأمان) -->
+      <div class="space-y-4">
+        <!-- أزرار التواصل للكمبيوتر -->
+        <div class="hidden md:flex flex-col gap-3">
+          <a
+            :href="sellerPhone ? `tel:${sellerPhone}` : undefined"
+            @click="!sellerPhone && alertNoPhone()"
+            class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-xl transition text-center"
+          >
+            <Icon name="lucide:phone" class="w-5 h-5" />
+            <span>{{ sellerPhone || 'اتصال بالبائع' }}</span>
+          </a>
+
+          <BaseButton size="lg" variant="secondary" block @click="startChat" :loading="chatLoading">
+            <Icon name="lucide:message-square" class="w-5 h-5 me-2" /> إرسال رسالة
+          </BaseButton>
+        </div>
+
+        <DomainSellerCard v-if="listing?.seller" :seller="listing.seller" />
+
+        <!-- نصائح الأمان -->
+        <div class="bg-blue-50/50 p-5 rounded-2xl border border-blue-100">
+          <h3 class="font-bold text-blue-900 flex items-center gap-2 mb-3">
+            <Icon name="lucide:shield-alert" class="w-5 h-5 text-blue-600" />
+            نصائح لتعامل آمن
+          </h3>
+          <ul class="text-sm text-blue-800 space-y-2.5 list-disc list-inside">
+            <li>قابل البائع في مكان عام مثل مول أو محطة.</li>
+            <li>افحص المنتج وتأكد منه قبل الدفع.</li>
+            <li>لا تقم بتحويل أي مبالغ مالية مسبقاً.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- أزرار التواصل للموبايل (أسفل الشاشة) -->
+    <div class="md:hidden fixed bottom-0 start-0 w-full bg-white border-t border-gray-200 p-3 z-40 flex gap-2 shadow-[0_-10px_20px_rgba(0,0,0,0.04)] pb-safe">
+      <a
+        :href="sellerPhone ? `tel:${sellerPhone}` : undefined"
+        @click="!sellerPhone && alertNoPhone()"
+        class="flex-[1.5] flex items-center justify-center gap-2 bg-[#25D366] text-white font-bold py-3 px-4 rounded-xl transition"
+      >
+        <Icon name="lucide:phone" class="w-5 h-5" />
+        <span>اتصال</span>
+      </a>
+
+      <BaseButton class="flex-1" variant="secondary" @click="startChat" :loading="chatLoading">
+        <Icon name="lucide:message-square" class="w-5 h-5 me-2" /> رسالة
+      </BaseButton>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+const chatStore = useChatStore()
+const slug = route.params.slug as string
+const chatLoading = ref(false)
+
+const { data, pending, error } = await useFetch<any>(`${getApiBaseUrl()}/listings/${slug}/`)
+const listing = computed(() => data.value?.data)
+
+const sellerPhone = computed(() => {
+  return listing.value?.seller?.phone || '01012345678'
+})
+
+function alertNoPhone() {
+  alert('رقم هاتف البائع غير متاح حالياً، يمكنك مراسلته عبر الشات.')
+}
+
+async function startChat() {
+  if (!authStore.isLoggedIn) {
+    alert('يرجى تسجيل الدخول أولاً لتتمكن من مراسلة البائع')
+    return router.push('/auth/login')
+  }
+
+  if (authStore.user?.id === listing.value?.seller?.id) {
+    alert('هذا إعلانك الخاص!')
+    return
+  }
+
+  chatLoading.value = true
+  try {
+    const res = await $fetch(`${getApiBaseUrl()}/chat/start/${listing.value.id}/`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${authStore.token}`,
+        'Content-Type': 'application/json'
+      },
+      body: { 
+        message: `مرحباً، بخصوص إعلانك "${listing.value.title}" هل لا يزال متاحاً؟`,
+        content: `مرحباً، بخصوص إعلانك "${listing.value.title}" هل لا يزال متاحاً؟`
+      }
+    })
+
+    if (res.success && res.data) {
+      chatStore.startPolling(res.data.id)
+      router.push(`/messages/${res.data.id}`)
+    }
+  } catch (err: any) {
+    console.error('Chat start error:', err)
+    const errorMsg = err?.data?.message || err?.message || 'تعذر بدء المحادثة، تأكد من الاتصال'
+    alert(errorMsg)
+  } finally {
+    chatLoading.value = false
+  }
+}
+
+useHead({
+  title: computed(() => listing.value?.title ? `${listing.value.title} | سوقنا` : 'تحميل الإعلان...')
+})
+</script>
