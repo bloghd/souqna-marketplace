@@ -93,3 +93,21 @@ class PasswordResetTests(TestCase):
         }, format='json')
         self.assertEqual(confirm_resp.status_code, 400)
         self.assertFalse(confirm_resp.data.get('success'))
+
+class AdminStatsSecurityTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.regular_user = User.objects.create_user(username='regular', password='Password123!')
+        self.admin_user = User.objects.create_user(username='admin', password='Password123!', is_staff=True)
+
+    def test_regular_user_denied_admin_stats(self):
+        self.client.force_authenticate(user=self.regular_user)
+        response = self.client.get('/api/v1/admin/stats/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_user_can_access_admin_stats(self):
+        self.client.force_authenticate(user=self.admin_user)
+        response = self.client.get('/api/v1/admin/stats/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data.get('success'))
+        self.assertIn('total_users', response.data.get('data', {}))

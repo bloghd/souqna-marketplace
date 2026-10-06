@@ -3,6 +3,8 @@ from . import views
 from . import safe_views
 
 urlpatterns = [
+    path('admin/stats/', views.admin_system_stats, name='admin-system-stats'),
+
     path('auth/password-reset-request/', views.password_reset_request, name='password-reset-request'),
     path('auth/password-reset-confirm/', views.password_reset_confirm, name='password-reset-confirm'),
 

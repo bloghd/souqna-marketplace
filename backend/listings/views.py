@@ -380,3 +380,38 @@ def password_reset_confirm(request):
         return Response({'success': True, 'message': 'تم تغيير كلمة المرور بنجاح، يمكنك الآن تسجيل الدخول'})
     except User.DoesNotExist:
         return Response({'success': False, 'message': 'بيانات غير صحيحة'}, status=400)
+
+
+from rest_framework.permissions import IsAdminUser
+from chat.models import Message
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def admin_system_stats(request):
+    total_users = User.objects.count()
+    total_listings = Listing.objects.count()
+    total_messages = Message.objects.count()
+
+    recent_listings = Listing.objects.select_related('seller').order_by('-created_at')[:5]
+    activities = []
+
+    for item in recent_listings:
+        seller_name = item.seller.get_full_name() or item.seller.username
+        activities.append({
+            'type': 'إضافة إعلان',
+            'user': seller_name,
+            'details': item.title,
+            'time': item.created_at.strftime('%Y-%m-%d %I:%M %p') if hasattr(item, 'created_at') else 'حديثاً',
+            'status': 'نشط'
+        })
+
+    return Response({
+        'success': True,
+        'data': {
+            'total_users': total_users,
+            'total_listings': total_listings,
+            'total_messages': total_messages,
+            'pending_reports': 0,
+            'activities': activities
+        }
+    })
