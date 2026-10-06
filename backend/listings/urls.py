@@ -4,6 +4,7 @@ from . import safe_views
 
 urlpatterns = [
     path('listings/<int:listing_id>/', views.listing_detail_by_id, name='listing-detail-by-id'),
+    path('listings/<int:listing_id>/update/', views.update_listing, name='listing-update'),
     path('listings/<int:listing_id>/delete/', views.delete_listing, name='listing-delete-alt'),
 
     path('listings/favorites/toggle/<int:listing_id>/', views.toggle_favorite, name='listing-favorite-toggle'),
