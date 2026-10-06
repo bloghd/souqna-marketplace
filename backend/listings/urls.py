@@ -3,6 +3,25 @@ from . import views
 from . import safe_views
 
 urlpatterns = [
+    path('listings/<int:listing_id>/', views.listing_detail_by_id, name='listing-detail-by-id'),
+    path('listings/<int:listing_id>/delete/', views.delete_listing, name='listing-delete-alt'),
+
+    path('listings/favorites/toggle/<int:listing_id>/', views.toggle_favorite, name='listing-favorite-toggle'),
+    path('listings/favorites/my/', views.my_favorites, name='listing-my-favorites'),
+    path('favorites/toggle/<int:listing_id>/', views.toggle_favorite, name='favorite-toggle'),
+    path('favorites/my/', views.my_favorites, name='my-favorites'),
+
+    path('auth/profile/update/', views.update_profile, name='profile-update'),
+    path('favorites/toggle/<int:listing_id>/', views.toggle_favorite, name='favorite-toggle'),
+    path('favorites/my/', views.my_favorites, name='my-favorites'),
+    path('my-listings/', views.my_listings, name='my-listings'),
+    path('listings/my-listings/', views.my_listings, name='listings-my-listings'),
+    path('<int:listing_id>/delete/', views.delete_listing, name='delete-listing'),
+    path('seller/<int:seller_id>/', views.seller_public_profile, name='seller-profile-singular'),
+    path('seller/<int:seller_id>/review/', views.add_seller_review, name='seller-review-singular'),
+    path('sellers/<int:seller_id>/', views.seller_public_profile, name='seller-profile'),
+    path('sellers/<int:seller_id>/review/', views.add_seller_review, name='seller-review'),
+
     path('categories', views.get_categories, name='get_categories'),
     path('categories/', views.get_categories),
     

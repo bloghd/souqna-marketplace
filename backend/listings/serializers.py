@@ -67,3 +67,22 @@ class ListingSerializer(serializers.ModelSerializer):
 
     def get_createdAt(self, obj):
         return obj.created_at.strftime("%Y-%m-%d")
+
+from .models import Favorite, SellerReview
+
+class FavoriteSerializer(serializers.ModelSerializer):
+    listing = ListingSerializer(read_only=True)
+    
+    class Meta:
+        model = Favorite
+        fields = ['id', 'listing', 'created_at']
+
+
+class SellerReviewSerializer(serializers.ModelSerializer):
+    reviewer_name = serializers.CharField(source='reviewer.first_name', read_only=True)
+    reviewer_username = serializers.CharField(source='reviewer.username', read_only=True)
+
+    class Meta:
+        model = SellerReview
+        fields = ['id', 'reviewer_name', 'reviewer_username', 'rating', 'comment', 'created_at']
+        read_only_fields = ['id', 'reviewer_name', 'reviewer_username', 'created_at']

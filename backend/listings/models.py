@@ -57,3 +57,41 @@ class ListingImage(models.Model):
 
     def __str__(self):
         return f"Image for {self.listing.title}"
+
+class Favorite(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='favorites', verbose_name="المستخدم")
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name='favorited_by', verbose_name="الإعلان")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'listing')
+        verbose_name = "مفضلة"
+        verbose_name_plural = "المفضلات"
+
+    def __str__(self):
+        return f"{self.user.username} -> {self.listing.title}"
+
+
+class SellerReview(models.Model):
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_reviews', verbose_name="البائع")
+    reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='given_reviews', verbose_name="المُقيِّم")
+    rating = models.PositiveSmallIntegerField(choices=[(i, str(i)) for i in range(1, 6)], verbose_name="التقييم")
+    comment = models.TextField(blank=True, verbose_name="التعليق")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('seller', 'reviewer')
+        ordering = ['-created_at']
+        verbose_name = "تقييم البائع"
+        verbose_name_plural = "تقييمات البائعين"
+
+    def __str__(self):
+        return f"{self.reviewer.username} rated {self.seller.username} ({self.rating}/5)"
+
+class Profile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    avatar = models.ImageField(upload_to='profiles/avatars/', null=True, blank=True, verbose_name="الصورة الشخصية")
+    phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
+
+    def __str__(self):
+        return f"Profile of {self.user.username}"

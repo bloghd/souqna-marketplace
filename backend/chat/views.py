@@ -36,7 +36,7 @@ def conversation_messages(request, conversation_id):
         return Response({"success": True, "data": serializer.data})
 
     elif request.method == 'POST':
-        content = request.data.get('content', '').strip()
+        content = (request.data.get('content') or request.data.get('message') or '').strip()
         if not content:
             return Response({"success": False, "message": "لا يمكن إرسال رسالة فارغة"}, status=400)
 
@@ -74,3 +74,17 @@ def start_or_get_conversation(request, listing_id):
 
     serializer = ConversationSerializer(conversation, context={'request': request})
     return Response({"success": True, "data": serializer.data})
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def unread_count_summary(request):
+    user = request.user
+    count = Message.objects.filter(
+        conversation__buyer=user,
+        is_read=False
+    ).exclude(sender=user).count() + Message.objects.filter(
+        conversation__seller=user,
+        is_read=False
+    ).exclude(sender=user).count()
+    
+    return Response({"success": True, "unreadCount": count})

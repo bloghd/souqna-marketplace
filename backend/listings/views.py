@@ -1,3 +1,4 @@
+from .models import Profile
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -125,3 +126,205 @@ def category_listings(request, slug):
             "listings": serializer.data
         }
     })
+
+from rest_framework.decorators import permission_classes
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from django.db.models import Avg
+from .models import Favorite, SellerReview
+from .serializers import FavoriteSerializer, SellerReviewSerializer
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def toggle_favorite(request, listing_id):
+    user = request.user
+    listing = get_object_or_404(Listing, id=listing_id)
+    fav = Favorite.objects.filter(user=user, listing=listing).first()
+    
+    if fav:
+        fav.delete()
+        return Response({"success": True, "is_favorite": False, "message": "تمت الإزالة من المفضلة"})
+    else:
+        Favorite.objects.create(user=user, listing=listing)
+        return Response({"success": True, "is_favorite": True, "message": "تمت الإضافة للمفضلة"})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def my_favorites(request):
+    favorites = Favorite.objects.filter(user=request.user).select_related('listing').order_by('-created_at')
+    listings = [fav.listing for fav in favorites]
+    serializer = ListingSerializer(listings, many=True, context={'request': request})
+    return Response({"success": True, "data": serializer.data})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def my_listings(request):
+    listings = Listing.objects.filter(seller=request.user).order_by('-created_at')
+    serializer = ListingSerializer(listings, many=True, context={'request': request})
+    return Response({"success": True, "data": serializer.data})
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def delete_listing(request, listing_id):
+    listing = get_object_or_404(Listing, id=listing_id, seller=request.user)
+    listing.delete()
+    return Response({"success": True, "message": "تم حذف الإعلان بنجاح"})
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def seller_public_profile(request, seller_id):
+    seller = get_object_or_404(User, id=seller_id)
+    listings = Listing.objects.filter(seller=seller).order_by('-created_at')
+    reviews = SellerReview.objects.filter(seller=seller)
+    
+    avg_rating = reviews.aggregate(Avg('rating'))['rating__avg'] or 0.0
+    listings_serializer = ListingSerializer(listings, many=True, context={'request': request})
+    reviews_serializer = SellerReviewSerializer(reviews, many=True)
+
+    return Response({
+        "success": True,
+        "data": {
+            "seller": {
+                "id": seller.id,
+                "name": seller.get_full_name() or seller.username,
+                "username": seller.username,
+                "joined_at": f"{seller.date_joined.strftime('%B %Y')}",
+                "joined_year": seller.date_joined.year,
+                "joined_month": seller.date_joined.strftime('%m'),
+                "avg_rating": round(avg_rating, 1),
+                "total_reviews": reviews.count()
+            },
+            "listings": listings_serializer.data,
+            "reviews": reviews_serializer.data
+        }
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def add_seller_review(request, seller_id):
+    if request.user.id == int(seller_id):
+        return Response({"success": False, "message": "لا يمكنك تقييم نفسك"}, status=400)
+
+    seller = get_object_or_404(User, id=seller_id)
+    rating = request.data.get('rating')
+    comment = request.data.get('comment', '').strip()
+
+    if not rating or int(rating) < 1 or int(rating) > 5:
+        return Response({"success": False, "message": "التقييم يجب أن يكون بين 1 و 5 نجوم"}, status=400)
+
+    review, created = SellerReview.objects.update_or_create(
+        seller=seller,
+        reviewer=request.user,
+        defaults={'rating': int(rating), 'comment': comment}
+    )
+
+    return Response({
+        "success": True,
+        "message": "تم حفظ تقييمك بنجاح",
+        "data": SellerReviewSerializer(review).data
+    })
+
+@api_view(['PUT', 'POST'])
+@permission_classes([IsAuthenticated])
+def update_profile(request):
+    user = request.user
+    data = request.data
+    current_password = data.get('current_password', '').strip()
+
+    if not current_password:
+        return Response({
+            "success": False,
+            "message": "يرجى إدخال كلمة المرور الحالية لتأكيد هويتك"
+        }, status=400)
+
+    if not user.check_password(current_password):
+        return Response({
+            "success": False,
+            "message": "كلمة المرور الحالية غير صحيحة"
+        }, status=400)
+
+    first_name = data.get('name', '').strip()
+    if first_name:
+        user.first_name = first_name
+
+    email = data.get('email', '').strip()
+    if email and email != user.email:
+        if User.objects.filter(email=email).exclude(id=user.id).exists():
+            return Response({
+                "success": False,
+                "message": "هذا البريد الإلكتروني مستخدم بالفعل من قبل حساب آخر"
+            }, status=400)
+        user.email = email
+
+    new_password = data.get('new_password', '').strip()
+    if new_password:
+        if len(new_password) < 6:
+            return Response({
+                "success": False,
+                "message": "كلمة المرور الجديدة يجب أن لا تقل عن 6 أحرف"
+            }, status=400)
+        user.set_password(new_password)
+
+    user.save()
+
+    # تحديث أو إنشاء البروفايل والصورة
+    profile, _ = Profile.objects.get_or_create(user=user)
+    if 'avatar' in request.FILES:
+        profile.avatar = request.FILES['avatar']
+        profile.save()
+
+    avatar_url = request.build_absolute_uri(profile.avatar.url) if profile.avatar else None
+
+    return Response({
+        "success": True,
+        "message": "تم تحديث بياناتك بنجاح",
+        "data": {
+            "user": {
+                "id": user.id,
+                "username": user.username,
+                "name": user.first_name or user.username,
+                "email": user.email,
+                "avatar": avatar_url
+            }
+        }
+    })
+
+@api_view(['PUT', 'PATCH'])
+@permission_classes([IsAuthenticated])
+def update_listing(request, listing_id):
+    listing = get_object_or_404(Listing, id=listing_id, seller=request.user)
+    
+    title = request.data.get('title')
+    price = request.data.get('price')
+    description = request.data.get('description')
+    condition = request.data.get('condition')
+    location = request.data.get('location')
+
+    if title:
+        listing.title = title
+    if price:
+        listing.price = price
+    if description:
+        listing.description = description
+    if condition:
+        listing.condition = condition
+    if location:
+        listing.location = location
+
+    listing.save()
+    return Response({
+        "success": True,
+        "message": "تم تحديث الإعلان بنجاح",
+        "data": ListingSerializer(listing, context={'request': request}).data
+    })
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def listing_detail_by_id(request, listing_id):
+    listing = get_object_or_404(Listing, id=listing_id)
+    serializer = ListingSerializer(listing, context={'request': request})
+    return Response({"success": True, "data": serializer.data})
