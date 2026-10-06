@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 from rest_framework import status
-from .models import Category, Listing
+from .models import Category, Listing, PasswordResetCode
 
 class ListingsSecurityAndLogicTests(TestCase):
     def setUp(self):
@@ -40,12 +40,11 @@ class ListingsSecurityAndLogicTests(TestCase):
 
     def test_owner_can_update_and_delete_listing(self):
         self.client.force_authenticate(user=self.user1)
-        # تحديث
         update_resp = self.client.put(f'/api/v1/listings/{self.listing1.id}/update/', {'price': 1400.00}, format='json')
         self.assertEqual(update_resp.status_code, status.HTTP_200_OK)
         self.listing1.refresh_from_db()
         self.assertEqual(float(self.listing1.price), 1400.00)
-        # حذف
+
         del_resp = self.client.delete(f'/api/v1/listings/{self.listing1.id}/delete/')
         self.assertEqual(del_resp.status_code, status.HTTP_200_OK)
         self.assertFalse(Listing.objects.filter(id=self.listing1.id).exists())
@@ -58,3 +57,39 @@ class ListingsSecurityAndLogicTests(TestCase):
         })
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(response.data.get('success'))
+
+
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(username='resetuser', email='reset@test.com', password='OldPassword123!')
+
+    def test_request_and_confirm_password_reset(self):
+        # 1. طلب الكود
+        req_resp = self.client.post('/api/v1/auth/password-reset-request/', {'email': 'reset@test.com'}, format='json')
+        self.assertEqual(req_resp.status_code, 200)
+        self.assertTrue(req_resp.data.get('success'))
+
+        code_entry = PasswordResetCode.objects.filter(user=self.user).first()
+        self.assertIsNotNone(code_entry)
+
+        # 2. تأكيد وتغيير كلمة المرور
+        confirm_resp = self.client.post('/api/v1/auth/password-reset-confirm/', {
+            'email': 'reset@test.com',
+            'code': code_entry.code,
+            'new_password': 'BrandNewPassword123!'
+        }, format='json')
+        self.assertEqual(confirm_resp.status_code, 200)
+        self.assertTrue(confirm_resp.data.get('success'))
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('BrandNewPassword123!'))
+
+    def test_invalid_or_expired_code_rejected(self):
+        confirm_resp = self.client.post('/api/v1/auth/password-reset-confirm/', {
+            'email': 'reset@test.com',
+            'code': '000000',
+            'new_password': 'BrandNewPassword123!'
+        }, format='json')
+        self.assertEqual(confirm_resp.status_code, 400)
+        self.assertFalse(confirm_resp.data.get('success'))

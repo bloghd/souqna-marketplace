@@ -3,6 +3,9 @@ from . import views
 from . import safe_views
 
 urlpatterns = [
+    path('auth/password-reset-request/', views.password_reset_request, name='password-reset-request'),
+    path('auth/password-reset-confirm/', views.password_reset_confirm, name='password-reset-confirm'),
+
     path('listings/<int:listing_id>/', views.listing_detail_by_id, name='listing-detail-by-id'),
     path('listings/<int:listing_id>/update/', views.update_listing, name='listing-update'),
     path('listings/<int:listing_id>/delete/', views.delete_listing, name='listing-delete-alt'),

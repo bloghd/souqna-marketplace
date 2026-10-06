@@ -95,3 +95,20 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"Profile of {self.user.username}"
+
+
+class PasswordResetCode(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reset_codes')
+    code = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_used = models.BooleanField(default=False)
+
+    def is_valid(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        if self.is_used:
+            return False
+        return timezone.now() <= self.created_at + timedelta(minutes=15)
+
+    def __str__(self):
+        return f'{self.user.email} - {self.code}'

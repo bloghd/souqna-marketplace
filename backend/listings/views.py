@@ -328,3 +328,55 @@ def listing_detail_by_id(request, listing_id):
     listing = get_object_or_404(Listing, id=listing_id)
     serializer = ListingSerializer(listing, context={'request': request})
     return Response({"success": True, "data": serializer.data})
+
+import random
+from .models import PasswordResetCode
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def password_reset_request(request):
+    email = request.data.get('email', '').strip().lower()
+    if not email:
+        return Response({'success': False, 'message': 'يرجى إدخال البريد الإلكتروني'}, status=400)
+
+    try:
+        user = User.objects.get(email=email)
+    except User.DoesNotExist:
+        return Response({'success': True, 'message': 'إذا كان هذا البريد مسجلاً لدينا، ستتلقى كود التحقق قريباً'})
+
+    code = str(random.randint(100000, 999999))
+    PasswordResetCode.objects.create(user=user, code=code)
+
+    print('[PASSWORD RESET OTP] Email:', email, '| Code:', code)
+    return Response({'success': True, 'message': 'تم إرسال كود التحقق بنجاح'})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def password_reset_confirm(request):
+    email = request.data.get('email', '').strip().lower()
+    code = request.data.get('code', '').strip()
+    new_password = request.data.get('new_password', '').strip()
+
+    if not email or not code or not new_password:
+        return Response({'success': False, 'message': 'جميع الحقول مطلوبة'}, status=400)
+
+    if len(new_password) < 8:
+        return Response({'success': False, 'message': 'كلمة المرور يجب أن تكون 8 أحرف على الأقل'}, status=400)
+
+    try:
+        user = User.objects.get(email=email)
+        reset_entry = PasswordResetCode.objects.filter(user=user, code=code).order_by('-created_at').first()
+
+        if not reset_entry or not reset_entry.is_valid():
+            return Response({'success': False, 'message': 'كود التحقق غير صحيح أو انتهت صلاحيته'}, status=400)
+
+        user.set_password(new_password)
+        user.save()
+
+        reset_entry.is_used = True
+        reset_entry.save()
+
+        return Response({'success': True, 'message': 'تم تغيير كلمة المرور بنجاح، يمكنك الآن تسجيل الدخول'})
+    except User.DoesNotExist:
+        return Response({'success': False, 'message': 'بيانات غير صحيحة'}, status=400)
