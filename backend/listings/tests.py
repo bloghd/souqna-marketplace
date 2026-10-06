@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 from rest_framework import status
-from .models import Category, Listing, PasswordResetCode
+from .models import Category, Listing, PasswordResetCode, ListingImage
 
 class ListingsSecurityAndLogicTests(TestCase):
     def setUp(self):
@@ -111,3 +111,34 @@ class AdminStatsSecurityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data.get('success'))
         self.assertIn('total_users', response.data.get('data', {}))
+
+class ListingImageTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.owner = User.objects.create_user(username='imgowner', password='Password123!')
+        self.other = User.objects.create_user(username='otheruser', password='Password123!')
+        self.cat = Category.objects.create(name='اختبار', slug='test-cat')
+        self.listing = Listing.objects.create(
+            seller=self.owner,
+            title='منتج تجربة صور',
+            slug='test-img-listing',
+            description='وصف',
+            price=500,
+            category=self.cat
+        )
+        self.img1 = ListingImage.objects.create(listing=self.listing, image='listings/images/test1.jpg', is_primary=True)
+        self.img2 = ListingImage.objects.create(listing=self.listing, image='listings/images/test2.jpg', is_primary=False)
+
+    def test_other_user_cannot_delete_image(self):
+        self.client.force_authenticate(user=self.other)
+        resp = self.client.delete(f'/api/v1/listings/images/{self.img1.id}/delete/')
+        self.assertEqual(resp.status_code, 403)
+        self.assertTrue(ListingImage.objects.filter(id=self.img1.id).exists())
+
+    def test_owner_can_delete_image_and_reassign_primary(self):
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.delete(f'/api/v1/listings/images/{self.img1.id}/delete/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(ListingImage.objects.filter(id=self.img1.id).exists())
+        self.img2.refresh_from_db()
+        self.assertTrue(self.img2.is_primary)

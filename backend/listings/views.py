@@ -316,6 +316,17 @@ def update_listing(request, listing_id):
         listing.location = location
 
     listing.save()
+
+    # معالجة الصور الجديدة المرفوعة أثناء التعديل
+    new_images = request.FILES.getlist('images')
+    if new_images:
+        current_images_count = listing.images.count()
+        if current_images_count + len(new_images) > 5:
+            return Response({"success": False, "message": f"لا يمكن أن يتجاوز إجمالي الصور 5. المتبقي متاح: {5 - current_images_count}"}, status=400)
+        validate_uploaded_images(new_images)
+        for img in new_images:
+            ListingImage.objects.create(listing=listing, image=img, is_primary=(listing.images.count() == 0))
+
     return Response({
         "success": True,
         "message": "تم تحديث الإعلان بنجاح",
@@ -415,3 +426,25 @@ def admin_system_stats(request):
             'activities': activities
         }
     })
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def delete_listing_image(request, image_id):
+    img = get_object_or_404(ListingImage, id=image_id)
+    if img.listing.seller != request.user:
+        return Response({"success": False, "message": "غير مصرح لك بحذف هذه الصورة"}, status=403)
+
+    was_primary = img.is_primary
+    listing = img.listing
+    img.image.delete(save=False) # حذف الملف من القرص
+    img.delete()
+
+    # إذا كانت الصورة المحذوفة هي الرئيسية، اجعل الأولى المتبقية رئيسية
+    if was_primary:
+        first_remaining = listing.images.first()
+        if first_remaining:
+            first_remaining.is_primary = True
+            first_remaining.save()
+
+    return Response({"success": True, "message": "تم حذف الصورة بنجاح"})
