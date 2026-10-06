@@ -10,7 +10,8 @@ def health_check(request):
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health_check),
-    path('api/v1/', include('listings.urls')), # دمج مسارات الإعلانات
+    path('api/v1/', include('listings.urls')),
+    path('api/v1/chat/', include('chat.urls')), # دمج مسارات الإعلانات
 ]
 
 if settings.DEBUG:

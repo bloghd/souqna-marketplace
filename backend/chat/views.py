@@ -1,0 +1,76 @@
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from django.shortcuts import get_object_or_404
+from django.db.models import Q
+
+from listings.models import Listing
+from .models import Conversation, Message
+from .serializers import ConversationSerializer, MessageSerializer
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_user_conversations(request):
+    user = request.user
+    conversations = Conversation.objects.filter(
+        Q(buyer=user) | Q(seller=user)
+    ).select_related('buyer', 'seller', 'listing').prefetch_related('messages', 'listing__images')
+    
+    serializer = ConversationSerializer(conversations, many=True, context={'request': request})
+    return Response({"success": True, "data": serializer.data})
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def conversation_messages(request, conversation_id):
+    user = request.user
+    conversation = get_object_or_404(
+        Conversation.objects.filter(Q(buyer=user) | Q(seller=user)),
+        id=conversation_id
+    )
+
+    if request.method == 'GET':
+        # تعليم الرسائل الواردة كمقروءة
+        conversation.messages.filter(is_read=False).exclude(sender=user).update(is_read=True)
+        messages = conversation.messages.select_related('sender').all()
+        serializer = MessageSerializer(messages, many=True)
+        return Response({"success": True, "data": serializer.data})
+
+    elif request.method == 'POST':
+        content = request.data.get('content', '').strip()
+        if not content:
+            return Response({"success": False, "message": "لا يمكن إرسال رسالة فارغة"}, status=400)
+
+        message = Message.objects.create(
+            conversation=conversation,
+            sender=user,
+            content=content
+        )
+        conversation.save() # لتحديث updated_at ونقل المحادثة للأعلى
+        serializer = MessageSerializer(message)
+        return Response({"success": True, "data": serializer.data})
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def start_or_get_conversation(request, listing_id):
+    user = request.user
+    listing = get_object_or_404(Listing.objects.select_related('seller'), id=listing_id)
+
+    if listing.seller == user:
+        return Response({"success": False, "message": "لا يمكنك بدء محادثة مع نفسك"}, status=400)
+
+    conversation, created = Conversation.objects.get_or_create(
+        listing=listing,
+        buyer=user,
+        defaults={'seller': listing.seller}
+    )
+
+    initial_message = request.data.get('message', '').strip()
+    if initial_message and created:
+        Message.objects.create(
+            conversation=conversation,
+            sender=user,
+            content=initial_message
+        )
+
+    serializer = ConversationSerializer(conversation, context={'request': request})
+    return Response({"success": True, "data": serializer.data})
