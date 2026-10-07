@@ -19,7 +19,7 @@
           </NuxtLink>
           <NuxtLink to="/dashboard/favorites" exact-active-class="bg-primary-50 text-primary-700" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50 shrink-0 transition-colors">
             <Icon name="lucide:heart" class="w-5 h-5" /> المفضلة
-            <span v-if="favoritesStore.favorites.length" class="bg-red-100 text-red-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full ms-auto">{{ favoritesStore.favorites.length }}</span>
+            <span v-if="favoritesStore.favorites?.length" class="bg-red-100 text-red-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full ms-auto">{{ favoritesStore.favorites?.length || 0 }}</span>
           </NuxtLink>
           <NuxtLink to="/dashboard/settings" exact-active-class="bg-primary-50 text-primary-700" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50 shrink-0 transition-colors">
             <Icon name="lucide:settings" class="w-5 h-5" /> إعدادات الحساب

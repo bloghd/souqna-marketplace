@@ -1,152 +1,132 @@
 <template>
-  <div class="max-w-2xl mx-auto space-y-6 pb-20">
-    <div class="flex items-center gap-3">
-      <button @click="$router.back()" class="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 transition">
-        <Icon name="lucide:arrow-right" class="w-5 h-5 text-gray-700" />
-      </button>
-      <div>
-        <h1 class="text-xl font-bold text-gray-900">تعديل الإعلان</h1>
-        <p class="text-xs text-gray-500">قم بتحديث تفاصيل إعلانك والصور المعروضة</p>
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 bg-primary-50 text-primary-600 rounded-full flex items-center justify-center shrink-0">
+          <Icon name="lucide:pencil" class="w-6 h-6" />
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">تعديل الإعلان</h1>
+          <p class="text-gray-500 text-sm">قم بتحديث تفاصيل إعلانك والصور المعروضة</p>
+        </div>
       </div>
+      <BaseButton variant="outline" size="sm" @click="$router.back()">
+        <Icon name="lucide:arrow-right" class="w-4 h-4 ml-1" />
+        رجوع
+      </BaseButton>
     </div>
 
-    <div v-if="fetching" class="space-y-4">
-      <div v-for="i in 4" :key="i" class="h-14 bg-gray-100 rounded-2xl animate-pulse"></div>
+    <div v-if="fetching" class="bg-white p-12 rounded-2xl border border-gray-100 text-center">
+      <div class="animate-spin w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full mx-auto mb-3"></div>
+      <p class="text-gray-500 text-sm">جاري تحميل بيانات الإعلان...</p>
     </div>
 
-    <form v-else @submit.prevent="handleUpdate" class="space-y-5 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
-      <!-- قسم إدارة الصور -->
+    <form v-else @submit.prevent="handleUpdate" class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+
+      <!-- إدارة الصور -->
       <div>
         <div class="flex items-center justify-between mb-2">
-          <label class="block text-xs font-semibold text-gray-700">صور الإعلان</label>
+          <label class="block text-sm font-bold text-gray-900">صور الإعلان</label>
           <span class="text-xs text-gray-500">{{ totalImagesCount }} / 5 صور</span>
         </div>
 
-        <!-- الصور المحفوظة مسبقاً -->
-        <div v-if="existingImages.length" class="mb-3">
-          <p class="text-[11px] text-gray-400 mb-1.5">الصور الحالية على المنصة:</p>
-          <div class="flex gap-2.5 overflow-x-auto pb-1">
-            <div 
-              v-for="img in existingImages" 
-              :key="img.id" 
-              class="relative w-20 h-20 shrink-0 rounded-xl overflow-hidden border border-gray-200"
+        <!-- الصور الحالية في السيرفر -->
+        <div v-if="existingImages.length" class="mb-4">
+          <p class="text-xs text-gray-400 mb-2">الصور الحالية على المنصة:</p>
+          <div class="flex gap-3 overflow-x-auto pb-2">
+            <div
+              v-for="img in existingImages"
+              :key="img.id"
+              class="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 shadow-sm group"
             >
               <img :src="img.image" class="w-full h-full object-cover" />
-              <span v-if="img.is_primary" class="absolute bottom-1 right-1 bg-primary-600 text-white text-[9px] px-1 py-0.5 rounded">
-                الرئيسية
-              </span>
-              <button 
-                type="button" 
-                @click="deleteExistingImage(img.id)" 
+              <button
+                type="button"
+                @click="deleteExistingImage(img.id)"
                 :disabled="deletingImageId === img.id"
-                class="absolute top-1 left-1 bg-red-600 text-white rounded-full p-1 shadow hover:bg-red-700 transition disabled:opacity-50"
-                title="حذف الصورة نهائياً"
+                class="absolute top-1 left-1 bg-red-600 text-white rounded-full p-1 opacity-90 hover:opacity-100 shadow transition"
+                title="حذف الصورة"
               >
-                <Icon name="lucide:trash-2" class="w-3 h-3" />
+                <Icon name="lucide:trash-2" class="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
         </div>
 
-        <!-- الصور الجديدة المختارة للتعديل -->
-        <div v-if="previewNewUrls.length" class="mb-3">
-          <p class="text-[11px] text-primary-600 font-medium mb-1.5">صور جديدة بانتظار الحفظ:</p>
-          <div class="flex gap-2.5 overflow-x-auto pb-1">
-            <div 
-              v-for="(url, idx) in previewNewUrls" 
-              :key="idx" 
-              class="relative w-20 h-20 shrink-0 rounded-xl overflow-hidden border-2 border-primary-200"
-            >
-              <img :src="url" class="w-full h-full object-cover" />
-              <button 
-                type="button" 
-                @click="removeNewImage(idx)" 
-                class="absolute top-1 left-1 bg-red-600 text-white rounded-full p-1 shadow hover:bg-red-700 transition"
-              >
-                <Icon name="lucide:x" class="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- زر إضافة صور جديدة إذا كان الإجمالي أقل من 5 -->
-        <div 
+        <!-- إضافة صور جديدة -->
+        <div
           v-if="totalImagesCount < 5"
-          class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center hover:bg-gray-50 transition relative cursor-pointer"
+          class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:bg-gray-50 transition-colors relative cursor-pointer"
         >
-          <input 
-            type="file" 
-            multiple 
-            accept="image/png, image/jpeg, image/webp" 
-            @change="handleNewFiles" 
-            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
-          />
-          <Icon name="lucide:image-plus" class="w-6 h-6 text-gray-400 mx-auto mb-1" />
-          <p class="text-xs text-gray-600 font-medium">اضغط لإضافة صور جديدة للإعلان</p>
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-gray-700 mb-1.5">عنوان الإعلان</label>
-        <input
-          v-model="form.title"
-          type="text"
-          required
-          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500"
-        />
-      </div>
-
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="block text-xs font-semibold text-gray-700 mb-1.5">السعر (ج.م)</label>
           <input
-            v-model="form.price"
-            type="number"
-            required
-            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500"
+            type="file"
+            multiple
+            accept="image/png, image/jpeg, image/webp"
+            @change="handleNewFiles"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
+          <Icon name="lucide:image-plus" class="w-8 h-8 text-gray-400 mx-auto mb-1" />
+          <p class="text-gray-600 text-sm font-medium">اضغط لإضافة صور جديدة</p>
+          <p class="text-xs text-gray-400">متبقي لك {{ 5 - totalImagesCount }} صور كحد أقصى</p>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-700 mb-1.5">الحالة</label>
-          <select
-            v-model="form.condition"
-            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500"
+
+        <!-- معاينة الصور الجديدة المحددة -->
+        <div v-if="previewNewUrls.length" class="flex gap-3 mt-3 overflow-x-auto pb-2">
+          <div
+            v-for="(url, i) in previewNewUrls"
+            :key="i"
+            class="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-primary-200 shadow-sm"
           >
+            <img :src="url" class="w-full h-full object-cover" />
+            <button
+              type="button"
+              @click="removeNewImage(i)"
+              class="absolute top-1 left-1 bg-red-600 text-white rounded-full p-1 opacity-90 hover:opacity-100 shadow"
+            >
+              <Icon name="lucide:x" class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- البيانات النصية -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="md:col-span-2">
+          <label class="block text-sm font-bold text-gray-900 mb-2">عنوان الإعلان *</label>
+          <input v-model="form.title" type="text" required class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-900 mb-2">السعر (ج.م) *</label>
+          <input v-model="form.price" type="number" required class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-gray-900 mb-2">الحالة *</label>
+          <select v-model="form.condition" required class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none">
             <option value="جديد">جديد</option>
             <option value="مستعمل">مستعمل</option>
           </select>
         </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-sm font-bold text-gray-900 mb-2">المدينة / الموقع *</label>
+          <input v-model="form.location" type="text" required class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none" />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-sm font-bold text-gray-900 mb-2">الوصف التفصيلي *</label>
+          <textarea v-model="form.description" rows="4" required class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none resize-none"></textarea>
+        </div>
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-gray-700 mb-1.5">المدينة / الموقع</label>
-        <input
-          v-model="form.location"
-          type="text"
-          required
-          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500"
-        />
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold text-gray-700 mb-1.5">الوصف التفصيلي</label>
-        <textarea
-          v-model="form.description"
-          rows="4"
-          required
-          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500 resize-none"
-        ></textarea>
-      </div>
-
-      <div v-if="errorMsg" class="p-3 bg-red-50 text-red-600 text-xs rounded-xl">
+      <div v-if="errorMsg" class="p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-100">
         {{ errorMsg }}
       </div>
 
-      <div class="flex gap-3 pt-3">
-        <BaseButton variant="outline" type="button" @click="$router.back()" class="flex-1">إلغاء</BaseButton>
-        <BaseButton type="submit" :disabled="saving" class="flex-1">
-          {{ saving ? 'جاري الحفظ...' : 'حفظ التغييرات' }}
-        </BaseButton>
+      <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+        <BaseButton variant="outline" type="button" @click="$router.back()">إلغاء</BaseButton>
+        <BaseButton type="submit" :loading="saving">حفظ التغييرات</BaseButton>
       </div>
     </form>
   </div>
@@ -154,22 +134,23 @@
 
 <script setup lang="ts">
 definePageMeta({ middleware: ['auth'] })
-useHead({ title: 'تعديل الإعلان' })
+useHead({ title: 'تعديل الإعلان - سوقنا' })
 
 const route = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
-const { getApiBaseUrl } = useApi()
+const api = useApi()
+const listingId = computed(() => route.params.id)
 
-const listingId = route.params.id as string
 const fetching = ref(true)
 const saving = ref(false)
 const errorMsg = ref('')
 const deletingImageId = ref<number | null>(null)
 
-const existingImages = ref<Array<{ id: number; image: string; is_primary: boolean }>>([])
+const existingImages = ref<any[]>([])
 const newFiles = ref<File[]>([])
 const previewNewUrls = ref<string[]>([])
+
+const totalImagesCount = computed(() => existingImages.value.length + newFiles.value.length)
 
 const form = reactive({
   title: '',
@@ -179,19 +160,15 @@ const form = reactive({
   description: ''
 })
 
-const totalImagesCount = computed(() => {
-  return existingImages.value.length + newFiles.value.length
-})
-
 const fetchListingData = async () => {
   fetching.value = true
+  errorMsg.value = ''
   try {
-    const apiBase = getApiBaseUrl()
-    const res = await $fetch<{ success: boolean; data: any }>(`${apiBase}/listings/${listingId}/`)
-    if (res.success && res.data) {
-      const data = res.data
+    const res = await api<any>(`/listings/${listingId.value}/`)
+    const data = res?.data || res
+    if (data) {
       form.title = data.title || ''
-      form.price = data.price || ''
+      form.price = data.price !== undefined ? String(data.price) : ''
       form.condition = data.condition || 'مستعمل'
       form.location = data.location || ''
       form.description = data.description || ''
@@ -230,21 +207,10 @@ const deleteExistingImage = async (imageId: number) => {
 
   deletingImageId.value = imageId
   try {
-    const apiBase = getApiBaseUrl()
-    const res = await $fetch<{ success: boolean }>(`${apiBase}/listings/images/${imageId}/delete/`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${authStore.token}`
-      }
+    await api(`/listings/images/${imageId}/delete/`, {
+      method: 'DELETE'
     })
-
-    if (res.success) {
-      existingImages.value = existingImages.value.filter(img => img.id !== imageId)
-      // إذا لم تبق سوى صورة واحدة نجعلها رئيسية في الواجهة
-      if (existingImages.value.length > 0 && !existingImages.value.some(i => i.is_primary)) {
-        existingImages.value[0].is_primary = true
-      }
-    }
+    existingImages.value = existingImages.value.filter(img => img.id !== imageId)
   } catch (err: any) {
     alert(err?.data?.message || 'فشل حذف الصورة')
   } finally {
@@ -257,7 +223,6 @@ const handleUpdate = async () => {
   errorMsg.value = ''
 
   try {
-    const apiBase = getApiBaseUrl()
     const formData = new FormData()
     formData.append('title', form.title)
     formData.append('price', form.price)
@@ -269,19 +234,16 @@ const handleUpdate = async () => {
       formData.append('images', file)
     })
 
-    const res = await $fetch<{ success: boolean; message: string }>(`${apiBase}/listings/${listingId}/update/`, {
-      method: 'PUT',
-      body: formData,
-      headers: {
-        Authorization: `Bearer ${authStore.token}`
-      }
+    const res = await api<any>(`/listings/${listingId.value}/update/`, {
+      method: 'POST',
+      body: formData
     })
 
-    if (res.success) {
-      alert('تم تحديث الإعلان بنجاح!')
+    if (res?.success || res?.id) {
+      alert('تم حفظ التعديلات بنجاح!')
       router.push('/dashboard')
     } else {
-      errorMsg.value = res.message || 'فشل تحديث الإعلان'
+      errorMsg.value = res?.message || 'تعذر حفظ التعديلات'
     }
   } catch (err: any) {
     errorMsg.value = err?.data?.message || 'تعذر حفظ التعديلات'

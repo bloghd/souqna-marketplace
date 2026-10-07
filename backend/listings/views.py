@@ -84,8 +84,11 @@ def search_listings(request):
 
     if keyword:
         listings = listings.filter(Q(title__icontains=keyword) | Q(description__icontains=keyword))
-    if category_id and str(category_id).isdigit():
-        listings = listings.filter(category_id=int(category_id))
+    if category_id:
+        if str(category_id).isdigit():
+            listings = listings.filter(category_id=int(category_id))
+        else:
+            listings = listings.filter(Q(category__name__icontains=category_id) | Q(category__slug__icontains=category_id))
     if condition:
         listings = listings.filter(condition=condition)
     if location:
@@ -307,8 +310,9 @@ def update_profile(request):
         }
     })
 
-@api_view(['PUT', 'PATCH'])
+@api_view(['PUT', 'POST', 'PATCH'])
 @permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
 def update_listing(request, listing_id):
     listing = get_object_or_404(Listing, id=listing_id, seller=request.user)
     
@@ -462,3 +466,85 @@ def delete_listing_image(request, image_id):
             first_remaining.save()
 
     return Response({"success": True, "message": "تم حذف الصورة بنجاح"})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def register_view(request):
+    name = request.data.get('name', '').strip()
+    email = request.data.get('email', '').strip().lower()
+    phone = request.data.get('phone', '').strip()
+    location = request.data.get('location', '').strip()
+    password = request.data.get('password', '').strip()
+
+    if not name or not email or not phone or not password:
+        return Response({'success': False, 'message': 'جميع الحقول مطلوبة'}, status=400)
+
+    if User.objects.filter(email=email).exists():
+        return Response({'success': False, 'message': 'هذا البريد الإلكتروني مسجل بالفعل'}, status=400)
+
+    # إنشاء كود تحقق مكون من 6 أرقام
+    code = str(random.randint(100000, 999999))
+    
+    # إنشاء المستخدم بحالة غير نشطة مؤقتاً أو حفظ كود التأكيد
+    username = email.split('@')[0] + '_' + str(random.randint(100, 999))
+    user = User.objects.create_user(username=username, email=email, password=password, first_name=name)
+    user.is_active = False
+    user.save()
+
+    Profile.objects.update_or_create(user=user, defaults={'phone': phone})
+    PasswordResetCode.objects.create(user=user, code=code)
+
+    print(f'[REGISTRATION OTP] Email: {email} | Code: {code}')
+    return Response({'success': True, 'message': 'تم إرسال رمز التحقق بنجاح'})
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def verify_email_view(request):
+    email = request.data.get('email', '').strip().lower()
+    code = request.data.get('code', '').strip()
+
+    if not email or not code:
+        return Response({'success': False, 'message': 'البريد الإلكتروني وكود التحقق مطلوبان'}, status=400)
+
+    try:
+        user = User.objects.get(email=email)
+        reset_entry = PasswordResetCode.objects.filter(user=user, code=code).latest('created_at')
+        
+        user.is_active = True
+        user.save()
+        reset_entry.delete()
+
+        refresh = RefreshToken.for_user(user)
+        serializer = SellerSerializer(user)
+        return Response({
+            'success': True,
+            'message': 'تم تأكيد الحساب بنجاح!',
+            'data': {
+                'user': serializer.data,
+                'token': str(refresh.access_token)
+            }
+        })
+    except (User.DoesNotExist, PasswordResetCode.DoesNotExist):
+        return Response({'success': False, 'message': 'رمز التحقق غير صحيح أو انتهت صلاحيته'}, status=400)
+
+from django.utils import timezone
+from datetime import timedelta
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def resend_verification_code(request):
+    email = request.data.get('email', '').strip().lower()
+    if not email:
+        return Response({'success': False, 'message': 'البريد الإلكتروني مطلوب'}, status=400)
+
+    try:
+        user = User.objects.get(email=email)
+        code = str(random.randint(100000, 999999))
+        PasswordResetCode.objects.filter(user=user).delete()
+        PasswordResetCode.objects.create(user=user, code=code)
+
+        print(f'\n==============================\n[RESENT OTP] Email: {email} | Code: {code}\n==============================\n')
+        return Response({'success': True, 'message': 'تمت إعادة إرسال رمز التحقق بنجاح'})
+    except User.DoesNotExist:
+        return Response({'success': False, 'message': 'المستخدم غير موجود'}, status=404)

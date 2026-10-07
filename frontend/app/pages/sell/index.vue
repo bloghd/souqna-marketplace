@@ -11,7 +11,6 @@
     </div>
 
     <form @submit.prevent="submitListing" class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-
       <!-- الصور -->
       <div>
         <div class="flex items-center justify-between mb-2">
@@ -19,45 +18,39 @@
           <span class="text-xs text-gray-500">{{ selectedFiles.length }} / 5 صور محددة</span>
         </div>
 
-        <div 
+        <div
           v-if="selectedFiles.length < 5"
           class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:bg-gray-50 transition-colors relative cursor-pointer"
         >
-          <input 
-            type="file" 
-            multiple 
-            accept="image/png, image/jpeg, image/webp" 
-            @change="handleFileUpload" 
-            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
+          <input
+            type="file"
+            multiple
+            accept="image/png, image/jpeg, image/webp"
+            @change="handleFileUpload"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
           <Icon name="lucide:image-plus" class="w-10 h-10 text-gray-400 mx-auto mb-2" />
           <p class="text-gray-600 text-sm font-medium">اضغط هنا لاختيار الصور أو قم بالسحب والإفلات</p>
           <p class="text-xs text-gray-400 mt-1">الامتدادات المدعومة: JPG, PNG, WEBP (حجم أقصى 5MB لكل صورة)</p>
         </div>
 
-        <!-- معاينة الصور مع زر الحذف وشارة الصورة الرئيسية -->
         <div v-if="previewUrls.length" class="flex gap-3 mt-4 overflow-x-auto pb-2">
-          <div 
-            v-for="(url, i) in previewUrls" 
-            :key="i" 
-            class="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 shadow-sm group"
+          <div
+            v-for="(url, i) in previewUrls"
+            :key="i"
+            class="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 shadow-sm"
           >
             <img :src="url" class="w-full h-full object-cover" />
-            
-            <!-- شارة الصورة الرئيسية -->
-            <span 
-              v-if="i === 0" 
+            <span
+              v-if="i === 0"
               class="absolute bottom-1 right-1 bg-primary-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow"
             >
               الرئيسية
             </span>
-
-            <!-- زر حذف الصورة الفردية -->
-            <button 
-              type="button" 
-              @click.stop="removeSelectedImage(i)" 
+            <button
+              type="button"
+              @click.stop="removeSelectedImage(i)"
               class="absolute top-1 left-1 bg-red-600 text-white rounded-full p-1 opacity-90 hover:opacity-100 transition shadow"
-              title="إزالة هذه الصورة"
             >
               <Icon name="lucide:x" class="w-3.5 h-3.5" />
             </button>
@@ -69,6 +62,7 @@
         </div>
       </div>
 
+      <!-- الحقول -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="md:col-span-2">
           <label class="block text-sm font-bold text-gray-900 mb-2">عنوان الإعلان *</label>
@@ -103,7 +97,7 @@
 
         <div class="md:col-span-2">
           <label class="block text-sm font-bold text-gray-900 mb-2">الوصف التفصيلي *</label>
-          <textarea v-model="form.description" rows="4" required placeholder="اكتب تفاصيل المنتج، حالته، مدة الاستخدام، والملحقات..." class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none resize-none"></textarea>
+          <textarea v-model="form.description" rows="4" required placeholder="اكتب تفاصيل المنتج..." class="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-4 focus:border-primary-500 outline-none resize-none"></textarea>
         </div>
       </div>
 
@@ -113,9 +107,7 @@
 
       <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
         <BaseButton variant="outline" type="button" @click="$router.back()">إلغاء</BaseButton>
-        <BaseButton type="submit" :disabled="loading">
-          {{ loading ? 'جاري النشر...' : 'نشر الإعلان الآن' }}
-        </BaseButton>
+        <BaseButton type="submit" :loading="loading">نشر الإعلان الآن</BaseButton>
       </div>
     </form>
   </div>
@@ -125,10 +117,10 @@
 definePageMeta({ middleware: ['auth'] })
 useHead({ title: 'أضف إعلاناً جديداً' })
 
-const categoryStore = useCategoriesStore()
+const categoryStore = useCategoryStore()
 const authStore = useAuthStore()
-const { getApiBaseUrl } = useApi()
 const router = useRouter()
+const api = useApi()
 
 const selectedFiles = ref<File[]>([])
 const previewUrls = ref<string[]>([])
@@ -151,31 +143,11 @@ const handleFileUpload = (event: Event) => {
   if (!target.files || target.files.length === 0) return
 
   const incomingFiles = Array.from(target.files)
-  const availableSlots = 5 - selectedFiles.value.length
-
-  if (availableSlots <= 0) {
-    imageError.value = 'تم الوصول للحد الأقصى (5 صور).'
-    return
-  }
-
-  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
   for (const file of incomingFiles) {
     if (selectedFiles.value.length >= 5) break
-
-    if (!allowedTypes.includes(file.type)) {
-      imageError.value = `الملف ${file.name} غير مدعوم. الصيغ المدعومة: JPG, PNG, WEBP.`
-      continue
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      imageError.value = `حجم الصورة ${file.name} أكبر من 5 ميجابايت.`
-      continue
-    }
-
     selectedFiles.value.push(file)
     previewUrls.value.push(URL.createObjectURL(file))
   }
-
   target.value = ''
 }
 
@@ -197,11 +169,10 @@ const submitListing = async () => {
 
   loading.value = true
   try {
-    const apiBase = getApiBaseUrl()
     const formData = new FormData()
     formData.append('title', form.title)
-    formData.append('category_id', form.categoryId)
-    formData.append('price', form.price)
+    formData.append('category_id', String(form.categoryId))
+    formData.append('price', String(form.price))
     formData.append('condition', form.condition)
     formData.append('location', form.location)
     formData.append('description', form.description)
@@ -210,27 +181,31 @@ const submitListing = async () => {
       formData.append('images', file)
     })
 
-    const res = await $fetch<{ success: boolean; data: { slug?: string; id?: number }; message?: string }>(`${apiBase}/listings/`, {
+    const res = await api<any>('/listings/', {
       method: 'POST',
-      body: formData,
-      headers: {
-        Authorization: `Bearer ${authStore.token}`
-      }
+      body: formData
     })
 
-    if (res.success) {
+    if (res?.success || res?.id || res?.data?.id) {
       alert('تم نشر الإعلان بنجاح!')
-      const slugOrId = res.data?.slug || res.data?.id
+      const slugOrId = res?.data?.slug || res?.slug || res?.data?.id || res?.id
       router.push(slugOrId ? `/listing/${slugOrId}` : '/dashboard')
     } else {
-      submitError.value = res.message || 'حدث خطأ أثناء نشر الإعلان.'
+      submitError.value = res?.message || 'حدث خطأ أثناء نشر الإعلان.'
     }
   } catch (err: any) {
-    submitError.value = err?.data?.message || 'فشل إرسال الإعلان، تحقق من البيانات والاتصال.'
+    console.error('Submit error:', err)
+    submitError.value = err?.data?.message || err?.message || 'فشل إرسال الإعلان، تحقق من البيانات.'
   } finally {
     loading.value = false
   }
 }
+
+onMounted(async () => {
+  if (!categoryStore.categories || categoryStore.categories.length === 0) {
+    await categoryStore.fetchCategories()
+  }
+})
 
 onUnmounted(() => {
   previewUrls.value.forEach(url => URL.revokeObjectURL(url))

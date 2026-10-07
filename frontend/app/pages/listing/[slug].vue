@@ -148,8 +148,7 @@ function alertNoPhone() {
 
 async function startChat() {
   if (!authStore.isLoggedIn) {
-    alert('يرجى تسجيل الدخول أولاً لتتمكن من مراسلة البائع')
-    return router.push('/auth/login')
+    return router.push(`/auth/login?redirect=${encodeURIComponent(route.fullPath)}`)
   }
 
   if (authStore.user?.id === listing.value?.seller?.id) {

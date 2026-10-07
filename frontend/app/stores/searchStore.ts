@@ -1,69 +1,66 @@
 import { defineStore } from 'pinia'
-import type { Listing } from '~/types/models'
-
-interface PaginationInfo {
-  total_count: number
-  total_pages: number
-  current_page: number
-  page_size: number
-  has_next: boolean
-  has_previous: boolean
-}
 
 export const useSearchStore = defineStore('search', () => {
-  const loading = ref(false)
-  const results = ref<Listing[]>([])
-  const pagination = ref<PaginationInfo | null>(null)
-  const currentPage = ref(1)
-
-  const { getApiBaseUrl } = useApi()
-
   const filters = reactive({
     q: '',
-    category: null as number | null,
-    condition: '' as string,
+    category: null as number | string | null,
+    condition: '',
     minPrice: '',
     maxPrice: '',
     location: '',
     sort: 'newest'
   })
 
-  // تحديد عدد العناصر بحسب عرض الشاشة: 8 للموبايل، 16 للكمبيوتر
-  function getResponsivePageSize() {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      return 8
-    }
-    return 16
-  }
+  const results = ref<any[]>([])
+  const loading = ref(false)
+  const currentPage = ref(1)
+  const pagination = ref({
+    total_count: 0,
+    total_pages: 1,
+    current_page: 1,
+    has_next: false,
+    has_previous: false
+  })
 
   async function executeSearch(page = 1) {
     loading.value = true
     currentPage.value = page
     try {
-      const activeFilters = Object.fromEntries(
-        Object.entries(filters).filter(([_, v]) => v !== '' && v !== null)
-      )
-
+      const api = useApi()
       const queryParams: Record<string, string> = {
-        ...activeFilters,
-        page: page.toString(),
-        page_size: getResponsivePageSize().toString()
+        page: page.toString()
       }
 
-      const res = await $fetch<{
-        success?: boolean
-        data: Listing[]
-        pagination?: PaginationInfo
-      }>(`${getApiBaseUrl()}/search/`, {
+      if (filters.q && filters.q.trim()) queryParams.q = filters.q.trim()
+      if (filters.category !== null && filters.category !== undefined && String(filters.category).trim() !== '') {
+        queryParams.category = String(filters.category)
+      }
+      if (filters.condition && filters.condition.trim()) queryParams.condition = filters.condition.trim()
+      if (filters.minPrice && String(filters.minPrice).trim()) queryParams.minPrice = String(filters.minPrice).trim()
+      if (filters.maxPrice && String(filters.maxPrice).trim()) queryParams.maxPrice = String(filters.maxPrice).trim()
+      if (filters.location && filters.location.trim()) queryParams.location = filters.location.trim()
+      if (filters.sort && filters.sort !== 'newest') queryParams.sort = filters.sort
+
+      const res = await api<any>('/search/', {
         query: queryParams
       })
 
-      results.value = res.data || []
-      if (res.pagination) {
+      const items = res?.data || res?.results || (Array.isArray(res) ? res : [])
+      results.value = Array.isArray(items) ? items : []
+
+      if (res?.pagination) {
         pagination.value = res.pagination
+      } else if (res?.count !== undefined) {
+        pagination.value = {
+          total_count: res.count,
+          total_pages: Math.ceil(res.count / 12) || 1,
+          current_page: page,
+          has_next: Boolean(res.next),
+          has_previous: Boolean(res.previous)
+        }
       }
     } catch (error) {
-      console.error('Search failed:', error)
+      console.error('Search execute error:', error)
       results.value = []
     } finally {
       loading.value = false
@@ -82,11 +79,11 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   return {
-    loading,
-    results,
     filters,
-    pagination,
+    results,
+    loading,
     currentPage,
+    pagination,
     executeSearch,
     resetFilters
   }

@@ -47,6 +47,9 @@ urlpatterns = [
     
     path('auth/login', views.login_view, name='login'),
     path('auth/login/', views.login_view),
+    path('auth/register/', views.register_view, name='auth-register'),
+    path('auth/verify-email/', views.verify_email_view, name='auth-verify-email'),
+    path('auth/resend-code/', views.resend_verification_code, name='auth-resend-code'),
     
     path('chats', safe_views.get_chats, name='get_chats'),
     path('chats/', safe_views.get_chats),

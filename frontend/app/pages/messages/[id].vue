@@ -132,8 +132,8 @@ async function handleSend() {
 
   sending.value = true
   try {
-    const host = process.client ? window.location.hostname : '127.0.0.1'
-    const res = await $fetch<any>(`http://${host}:8000/api/v1/chat/conversations/${convId.value}/messages/`, {
+    const api = useApi()
+    const res = await api<any>(`/chat/conversations/${convId.value}/messages/`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${authStore.token}`,

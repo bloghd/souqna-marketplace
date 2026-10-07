@@ -57,7 +57,8 @@ export const useChatStore = defineStore('chat', () => {
     }
 
     try {
-      const res = await $fetch<{ success: boolean; unreadCount: number }>(`${getApiBaseUrl()}/chat/unread-count/`, {
+      const api = useApi()
+      const res = await api<{ success: boolean; unreadCount: number }>(`/chat/unread-count/`, {
         headers: getAuthHeaders()
       })
 
@@ -104,7 +105,8 @@ export const useChatStore = defineStore('chat', () => {
     if (!authStore.isLoggedIn) return
     loading.value = true
     try {
-      const res = await $fetch<{ success: boolean; data: ConversationItem[] }>(`${getApiBaseUrl()}/chat/conversations/`, {
+      const api = useApi()
+      const res = await api<{ success: boolean; data: ConversationItem[] }>(`/chat/conversations/`, {
         headers: getAuthHeaders()
       })
       if (res.success) {
@@ -121,7 +123,8 @@ export const useChatStore = defineStore('chat', () => {
     if (!authStore.isLoggedIn) return
     if (!silent) loading.value = true
     try {
-      const res = await $fetch<{ success: boolean; data: ChatMessage[] }>(`${getApiBaseUrl()}/chat/conversations/${conversationId}/messages/`, {
+      const api = useApi()
+      const res = await api<{ success: boolean; data: ChatMessage[] }>(`/chat/conversations/${conversationId}/messages/`, {
         headers: getAuthHeaders()
       })
       if (res.success) {
@@ -161,7 +164,8 @@ export const useChatStore = defineStore('chat', () => {
     const convId = activeConversationId.value
 
     try {
-      const res = await $fetch<{ success: boolean; data: ChatMessage }>(`${getApiBaseUrl()}/chat/conversations/${convId}/messages/`, {
+      const api = useApi()
+      const res = await api<{ success: boolean; data: ChatMessage }>(`/chat/conversations/${convId}/messages/`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: { content: text }
