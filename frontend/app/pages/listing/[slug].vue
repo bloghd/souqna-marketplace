@@ -40,9 +40,23 @@
               </div>
             </div>
 
-            <div class="flex gap-2 shrink-0">
-              <button class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-50 hover:bg-gray-100 text-gray-600 transition-colors">
-                <Icon name="lucide:share-2" class="w-5 h-5" />
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a
+                :href="'https://api.whatsapp.com/send?text=' + encodeURIComponent((listing.title || '') + ' ' + (typeof window !== 'undefined' ? window.location.href : ''))"
+                target="_blank"
+                title="نشر على واتساب"
+                class="w-9 h-9 flex items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-600 transition-all"
+              >
+                <Icon name="lucide:message-circle" class="w-4 h-4" />
+              </a>
+
+              <button
+                @click="copyListingLink"
+                :title="copied ? 'تم النسخ!' : 'نسخ رابط الإعلان'"
+                class="w-9 h-9 flex items-center justify-center rounded-full transition-all"
+                :class="copied ? 'bg-emerald-600 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'"
+              >
+                <Icon :name="copied ? 'lucide:check' : 'lucide:copy'" class="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -110,18 +124,33 @@
     </div>
 
     <!-- أزرار التواصل للموبايل (أسفل الشاشة) -->
-    <div class="md:hidden fixed bottom-0 start-0 w-full bg-white border-t border-gray-200 p-3 z-40 flex gap-2 shadow-[0_-10px_20px_rgba(0,0,0,0.04)] pb-safe">
-      <a
-        :href="sellerPhone ? `tel:${sellerPhone}` : undefined"
-        @click="!sellerPhone && alertNoPhone()"
-        class="flex-[1.5] flex items-center justify-center gap-2 bg-[#25D366] text-white font-bold py-3 px-4 rounded-xl transition"
-      >
-        <Icon name="lucide:phone" class="w-5 h-5" />
-        <span>اتصال</span>
-      </a>
+    <div class="md:hidden fixed bottom-0 start-0 w-full bg-white border-t border-gray-200 p-3 z-40 flex items-center gap-2 shadow-[0_-10px_20px_rgba(0,0,0,0.08)] pb-safe">
+      <template v-if="sellerPhone">
+        <a
+          :href="'https://wa.me/2' + String(sellerPhone).replace(/\D/g, '') + '?text=' + encodeURIComponent('مرحباً، بخصوص إعلانك على سوقنا: ' + (listing?.title || ''))"
+          target="_blank"
+          class="flex-1 flex items-center justify-center gap-1.5 bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold py-3 px-1 rounded-xl text-xs transition shadow-xs"
+        >
+          <Icon name="lucide:message-circle" class="w-4 h-4" />
+          <span>واتساب</span>
+        </a>
 
-      <BaseButton class="flex-1" variant="secondary" @click="startChat" :loading="chatLoading">
-        <Icon name="lucide:message-square" class="w-5 h-5 me-2" /> رسالة
+        <a
+          :href="'tel:' + sellerPhone"
+          class="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-1 rounded-xl text-xs transition shadow-xs"
+        >
+          <Icon name="lucide:phone" class="w-4 h-4" />
+          <span>اتصال</span>
+        </a>
+      </template>
+
+      <BaseButton
+        class="flex-1 py-3 text-xs"
+        :variant="sellerPhone ? 'secondary' : 'primary'"
+        @click="startChat"
+        :loading="chatLoading"
+      >
+        <Icon name="lucide:message-square" class="w-4 h-4 me-1" /> رسالة
       </BaseButton>
     </div>
   </div>
@@ -139,7 +168,8 @@ const { data, pending, error } = await useFetch<any>(`${getApiBaseUrl()}/listing
 const listing = computed(() => data.value?.data)
 
 const sellerPhone = computed(() => {
-  return listing.value?.seller?.phone || '01012345678'
+  const p = listing.value?.seller?.phone
+  return (p && String(p).trim().length > 0) ? String(p).trim() : null
 })
 
 function alertNoPhone() {
@@ -180,6 +210,27 @@ async function startChat() {
     alert(errorMsg)
   } finally {
     chatLoading.value = false
+  }
+}
+
+
+const copied = ref(false)
+function copyListingLink() {
+  if (typeof window !== 'undefined') {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      copied.value = true
+      setTimeout(() => { copied.value = false }, 2000)
+    }).catch(() => {
+      // بديل احتياطي للمتصفحات القديمة
+      const input = document.createElement('input')
+      input.value = window.location.href
+      document.body.appendChild(input)
+      input.select()
+      document.execCommand('copy')
+      document.body.removeChild(input)
+      copied.value = true
+      setTimeout(() => { copied.value = false }, 2000)
+    })
   }
 }
 

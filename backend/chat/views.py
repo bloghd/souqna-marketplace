@@ -1,3 +1,4 @@
+from listings.models import Notification
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -45,7 +46,20 @@ def conversation_messages(request, conversation_id):
             sender=user,
             content=content
         )
-        conversation.save() # لتحديث updated_at ونقل المحادثة للأعلى
+        conversation.save()
+
+        # إرسال إشعار للطرف الآخر في المحادثة
+        recipient = conversation.seller if conversation.buyer == user else conversation.buyer
+        sender_name = user.get_full_name() or user.username
+        snippet = content[:60] + ('...' if len(content) > 60 else '')
+        Notification.objects.create(
+            recipient=recipient,
+            actor=user,
+            verb='message',
+            title=f'رسالة جديدة من {sender_name}',
+            description=snippet,
+            target_url=f'/chat?conversation={conversation.id}'
+        )
         serializer = MessageSerializer(message)
         return Response({"success": True, "data": serializer.data})
 
@@ -70,6 +84,15 @@ def start_or_get_conversation(request, listing_id):
             conversation=conversation,
             sender=user,
             content=initial_message
+        )
+        sender_name = user.get_full_name() or user.username
+        Notification.objects.create(
+            recipient=listing.seller,
+            actor=user,
+            verb='message',
+            title=f'استفسار جديد عن إعلانك من {sender_name}',
+            description=f'بخصوص "{listing.title}": {initial_message[:60]}',
+            target_url=f'/chat?conversation={conversation.id}'
         )
 
     serializer = ConversationSerializer(conversation, context={'request': request})

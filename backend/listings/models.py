@@ -17,6 +17,12 @@ class Category(models.Model):
         return self.name
 
 class Listing(models.Model):
+    STATUS_CHOICES = (
+        ('available', 'متاح'),
+        ('reserved', 'محجوز'),
+        ('sold', 'تم البيع'),
+    )
+
     CONDITION_CHOICES = (
         ('جديد', 'جديد'),
         ('مستعمل', 'مستعمل'),
@@ -31,6 +37,7 @@ class Listing(models.Model):
     location = models.CharField(max_length=100, verbose_name="الموقع")
     views = models.PositiveIntegerField(default=0, verbose_name="المشاهدات")
     is_promoted = models.BooleanField(default=False, verbose_name="إعلان مميز")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='available', verbose_name="حالة الإعلان")
     
     attributes = models.JSONField(default=dict, blank=True, verbose_name="الخصائص الديناميكية")
     
@@ -112,3 +119,26 @@ class PasswordResetCode(models.Model):
 
     def __str__(self):
         return f'{self.user.email} - {self.code}'
+
+class Notification(models.Model):
+    NOTIFICATION_TYPES = (
+        ('favorite', 'إضافة للمفضلة'),
+        ('price_drop', 'انخفاض في السعر'),
+        ('message', 'رسالة جديدة'),
+        ('system', 'إشعار نظام'),
+    )
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='triggered_notifications')
+    verb = models.CharField(max_length=20, choices=NOTIFICATION_TYPES, default='system')
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default='')
+    target_url = models.CharField(max_length=255, blank=True, default='')
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.recipient.username} - {self.title}"

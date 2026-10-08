@@ -5,10 +5,17 @@
 
     <header class="bg-white shadow-sm sticky top-0 z-50">
       <div class="container mx-auto px-4 h-16 flex items-center justify-between">
-        <NuxtLink to="/" class="flex items-center gap-2">
-          <Icon name="lucide:shopping-bag" class="w-8 h-8 text-primary-600" />
-          <span class="text-xl font-bold text-primary-600">سوقنا</span>
-        </NuxtLink>
+        <div class="flex items-center gap-3">
+          <NuxtLink to="/" class="flex items-center gap-2">
+            <Icon name="lucide:shopping-bag" class="w-8 h-8 text-primary-600" />
+            <span class="text-xl font-bold text-primary-600">سوقنا</span>
+          </NuxtLink>
+        </div>
+
+        <!-- جرس الإشعارات للموبايل بجانب زر البحث/الهيدر -->
+        <div class="md:hidden flex items-center gap-2" v-if="authStore.isLoggedIn">
+          <DomainNotificationDropdown />
+        </div>
 
         <!-- حقل البحث السريع (Desktop) -->
         <div class="hidden md:flex flex-1 max-w-2xl mx-8 relative">
@@ -30,6 +37,9 @@
           </BaseButton>
 
           <template v-else>
+            <!-- جرس الإشعارات (Desktop) -->
+            <DomainNotificationDropdown />
+
             <!-- رابط المحادثات في الديسكتوب مع شارة العداد -->
             <NuxtLink 
               to="/messages" 

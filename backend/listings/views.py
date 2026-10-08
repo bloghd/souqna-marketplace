@@ -1,5 +1,5 @@
 from django.db.models import Q
-from .models import Profile
+from .models import Notification, Profile
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Category, Listing, ListingImage
+from .models import Notification, Category, Listing, ListingImage
 from .serializers import CategorySerializer, ListingSerializer, SellerSerializer
 from .validators import validate_uploaded_images
 from .pagination import paginate_queryset_custom, StandardResultsSetPagination
@@ -38,7 +38,7 @@ def get_categories(request):
 @parser_classes([MultiPartParser, FormParser])
 def listings_list(request):
     if request.method == 'GET':
-        listings = Listing.objects.select_related('seller', 'category').prefetch_related('images').order_by('-created_at')
+        listings = Listing.objects.filter(status='available').select_related('seller', 'category').prefetch_related('images').order_by('-created_at')
         return paginate_queryset_custom(listings, request, ListingSerializer, default_page_size=12)
 
     elif request.method == 'POST':
@@ -80,7 +80,7 @@ def search_listings(request):
     location = request.GET.get('location', '').strip()
     sort = request.GET.get('sort', 'newest').strip()
 
-    listings = Listing.objects.select_related('seller', 'category').prefetch_related('images')
+    listings = Listing.objects.filter(status='available').select_related('seller', 'category').prefetch_related('images')
 
     if keyword:
         listings = listings.filter(Q(title__icontains=keyword) | Q(description__icontains=keyword))
@@ -123,7 +123,7 @@ def listing_detail(request, slug):
 @permission_classes([AllowAny])
 def category_listings(request, slug):
     category = get_object_or_404(Category, slug=slug)
-    listings = Listing.objects.filter(category=category).select_related('seller', 'category').prefetch_related('images').order_by('-created_at')
+    listings = Listing.objects.filter(category=category, status='available').select_related('seller', 'category').prefetch_related('images').order_by('-created_at')
     
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(listings, request)
@@ -147,7 +147,7 @@ def category_listings(request, slug):
 from rest_framework.decorators import permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.db.models import Avg
-from .models import Favorite, SellerReview
+from .models import Notification, Favorite, SellerReview
 from .serializers import FavoriteSerializer, SellerReviewSerializer
 
 @api_view(['POST'])
@@ -178,8 +178,51 @@ def my_favorites(request):
 @permission_classes([IsAuthenticated])
 def my_listings(request):
     listings = Listing.objects.filter(seller=request.user).order_by('-created_at')
-    serializer = ListingSerializer(listings, many=True, context={'request': request})
-    return Response({"success": True, "data": serializer.data})
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(listings, request)
+    serializer = ListingSerializer(page if page is not None else listings, many=True, context={'request': request})
+    
+    return Response({
+        "success": True,
+        "pagination": {
+            "total_count": paginator.page.paginator.count if page is not None else listings.count(),
+            "total_pages": paginator.page.paginator.num_pages if page is not None else 1,
+            "current_page": paginator.page.number if page is not None else 1,
+            "has_next": paginator.page.has_next() if page is not None else False,
+            "has_previous": paginator.page.has_previous() if page is not None else False,
+        } if page is not None else None,
+        "data": serializer.data
+    })
+
+
+@api_view(['PATCH', 'POST'])
+@permission_classes([IsAuthenticated])
+def update_listing_status(request, pk):
+    try:
+        listing = Listing.objects.get(pk=pk, seller=request.user)
+    except Listing.DoesNotExist:
+        return Response({
+            "success": False,
+            "message": "الإعلان غير موجود أو ليس لديك صلاحية تعديله"
+        }, status=404)
+
+    new_status = request.data.get('status', '').strip().lower()
+    valid_statuses = ['available', 'reserved', 'sold']
+
+    if new_status not in valid_statuses:
+        return Response({
+            "success": False,
+            "message": "حالة الإعلان غير صالحة. الحالات المتاحة: (available, reserved, sold)"
+        }, status=400)
+
+    listing.status = new_status
+    listing.save(update_fields=['status'])
+
+    return Response({
+        "success": True,
+        "message": "تم تحديث حالة الإعلان بنجاح",
+        "status": listing.status
+    })
 
 
 @api_view(['DELETE'])
@@ -288,11 +331,16 @@ def update_profile(request):
 
     user.save()
 
-    # تحديث أو إنشاء البروفايل والصورة
+    # تحديث أو إنشاء البروفايل والصورة ورقم الهاتف
     profile, _ = Profile.objects.get_or_create(user=user)
+    phone = data.get('phone', '').strip()
+    if 'phone' in data:
+        profile.phone = phone
+
     if 'avatar' in request.FILES:
         profile.avatar = request.FILES['avatar']
-        profile.save()
+    
+    profile.save()
 
     avatar_url = request.build_absolute_uri(profile.avatar.url) if profile.avatar else None
 
@@ -305,6 +353,7 @@ def update_profile(request):
                 "username": user.username,
                 "name": user.first_name or user.username,
                 "email": user.email,
+                "phone": profile.phone,
                 "avatar": avatar_url
             }
         }
@@ -359,7 +408,7 @@ def listing_detail_by_id(request, listing_id):
     return Response({"success": True, "data": serializer.data})
 
 import random
-from .models import PasswordResetCode
+from .models import Notification, PasswordResetCode
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -548,3 +597,63 @@ def resend_verification_code(request):
         return Response({'success': True, 'message': 'تمت إعادة إرسال رمز التحقق بنجاح'})
     except User.DoesNotExist:
         return Response({'success': False, 'message': 'المستخدم غير موجود'}, status=404)
+
+
+# --- دوال الإشعارات (In-App Notifications) ---
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_notifications(request):
+    from .models import Notification
+    from .serializers import NotificationSerializer
+    notifications = Notification.objects.filter(recipient=request.user).order_by('-created_at')
+    unread_count = notifications.filter(is_read=False).count()
+    
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(notifications, request)
+    serializer = NotificationSerializer(page if page is not None else notifications[:30], many=True)
+    
+    return Response({
+        "success": True,
+        "unread_count": unread_count,
+        "data": serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def mark_notification_as_read(request, notification_id):
+    try:
+        notification = Notification.objects.get(id=notification_id, recipient=request.user)
+        notification.is_read = True
+        notification.save()
+        unread_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
+        return Response({"success": True, "unread_count": unread_count})
+    except Notification.DoesNotExist:
+        return Response({"success": False, "message": "الإشعار غير موجود"}, status=404)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def mark_all_notifications_as_read(request):
+    Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+    return Response({"success": True, "unread_count": 0, "message": "تم تعيين جميع الإشعارات كمقروءة"})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def bump_listing(request, listing_id):
+    from django.utils import timezone
+    try:
+        listing = Listing.objects.get(id=listing_id, seller=request.user)
+    except Listing.DoesNotExist:
+        return Response({'success': False, 'message': 'الإعلان غير موجود أو ليس لديك صلاحية'}, status=404)
+
+    # تحديث تاريخ الإعلان ليتصدر القائمة
+    listing.created_at = timezone.now()
+    listing.save(update_fields=['created_at'])
+
+    return Response({
+        'success': True,
+        'message': 'تم تجديد الإعلان بنجاح وتصدره القائمة!',
+        'created_at': listing.created_at
+    })

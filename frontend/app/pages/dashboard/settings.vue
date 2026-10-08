@@ -17,18 +17,18 @@
     </div>
 
     <form @submit.prevent="handleUpdateProfile" class="space-y-5 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
-      
+
       <!-- قسم الصورة الشخصية (Avatar) -->
       <div class="flex flex-col sm:flex-row items-center gap-5 p-4 bg-gray-50/80 rounded-2xl border border-gray-100">
         <div class="relative group">
           <img
             v-if="previewAvatar || authStore.user?.avatar"
             :src="previewAvatar || authStore.user?.avatar"
-            class="w-20 h-20 rounded-full object-cover border-2 border-primary-500 shadow-sm"
+            class="w-20 h-20 rounded-full object-cover border-2 border-emerald-500 shadow-sm"
           />
           <div
             v-else
-            class="w-20 h-20 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-2xl font-bold border border-primary-200"
+            class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl font-bold border border-emerald-200"
           >
             {{ authStore.user?.name?.charAt(0) || 'م' }}
           </div>
@@ -37,7 +37,7 @@
         <div class="text-center sm:text-start space-y-1.5 flex-1">
           <label class="block text-xs font-bold text-gray-800">الصورة الشخصية</label>
           <p class="text-[11px] text-gray-400">يمكنك تركها كما هي أو اختيار صورة شخصية جديدة</p>
-          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 hover:border-primary-500 text-gray-700 hover:text-primary-600 rounded-xl text-xs font-semibold cursor-pointer transition shadow-2xs">
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 hover:border-emerald-500 text-gray-700 hover:text-emerald-600 rounded-xl text-xs font-semibold cursor-pointer transition shadow-2xs">
             <Icon name="lucide:camera" class="w-4 h-4" />
             <span>اختر صورة</span>
             <input type="file" accept="image/*" class="hidden" @change="onAvatarSelected" />
@@ -53,7 +53,7 @@
           type="text"
           required
           placeholder="اسمك الكامل"
-          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition"
+          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
         />
       </div>
 
@@ -65,7 +65,19 @@
           type="email"
           required
           placeholder="example@mail.com"
-          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition"
+          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
+        />
+      </div>
+
+      <!-- رقم الهاتف -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-700 mb-1.5">رقم الهاتف</label>
+        <input
+          v-model="form.phone"
+          type="tel"
+          dir="ltr"
+          placeholder="01XXXXXXXXX"
+          class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500 outline-none transition text-sm text-right"
         />
       </div>
 
@@ -76,7 +88,7 @@
           v-model="form.new_password"
           type="password"
           placeholder="••••••••"
-          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition"
+          class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
         />
       </div>
 
@@ -109,11 +121,27 @@
 const authStore = useAuthStore()
 
 const form = reactive({
-  name: authStore.user?.name || '',
-  email: authStore.user?.email || '',
+  name: '',
+  email: '',
+  phone: '',
   new_password: '',
   current_password: ''
 })
+
+// دالة لتعبئة النموذج ببيانات المستخدم الحالية
+function syncUserData() {
+  if (authStore.user) {
+    form.name = authStore.user.name || authStore.user.username || ''
+    form.email = authStore.user.email || ''
+    form.phone = authStore.user.phone || ''
+  }
+}
+
+// مزامنة فورية ومراقبة في حال تأخر تحميل بيانات المستخدم
+syncUserData()
+watch(() => authStore.user, () => {
+  syncUserData()
+}, { deep: true, immediate: true })
 
 const selectedAvatarFile = ref<File | null>(null)
 const previewAvatar = ref<string | null>(null)
@@ -144,6 +172,7 @@ async function handleUpdateProfile() {
     const formData = new FormData()
     formData.append('name', form.name)
     formData.append('email', form.email)
+    formData.append('phone', form.phone)
     formData.append('current_password', form.current_password)
     if (form.new_password) {
       formData.append('new_password', form.new_password)

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Category, Listing, ListingImage
+from .models import Notification, Category, Listing, ListingImage
 from django.contrib.auth.models import User
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -15,11 +15,21 @@ class SellerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'name', 'avatar', 'isVerified', 'joinDate']
+        fields = ['id', 'name', 'phone', 'avatar', 'isVerified', 'joinDate']
+
+    phone = serializers.SerializerMethodField()
+
+    def get_phone(self, obj):
+        try:
+            return obj.profile.phone if hasattr(obj, 'profile') and obj.profile.phone else ''
+        except Exception:
+            return ''
 
     def get_name(self, obj):
-        # دمج الاسم الأول والأخير، أو عرض اسم المستخدم كبديل
-        return obj.get_full_name() or obj.username
+        full_name = (obj.first_name or '').strip()
+        if full_name:
+            return full_name
+        return obj.username
 
     def get_avatar(self, obj):
         return f"https://ui-avatars.com/api/?name={obj.username}&background=10b981&color=fff"
@@ -48,7 +58,7 @@ class ListingSerializer(serializers.ModelSerializer):
         model = Listing
         fields = [
             'id', 'title', 'slug', 'price', 'currency', 'condition', 
-            'location', 'views', 'isPromoted', 'attributes', 'description', 
+            'location', 'views', 'isPromoted', 'status', 'attributes', 'description', 
             'createdAt', 'image', 'images', 'seller', 'category'
         ]
 
@@ -68,7 +78,7 @@ class ListingSerializer(serializers.ModelSerializer):
     def get_createdAt(self, obj):
         return obj.created_at.strftime("%Y-%m-%d")
 
-from .models import Favorite, SellerReview
+from .models import Notification, Favorite, SellerReview
 
 class FavoriteSerializer(serializers.ModelSerializer):
     listing = ListingSerializer(read_only=True)
@@ -86,3 +96,29 @@ class SellerReviewSerializer(serializers.ModelSerializer):
         model = SellerReview
         fields = ['id', 'reviewer_name', 'reviewer_username', 'rating', 'comment', 'created_at']
         read_only_fields = ['id', 'reviewer_name', 'reviewer_username', 'created_at']
+
+class NotificationSerializer(serializers.ModelSerializer):
+    actor_name = serializers.SerializerMethodField()
+    time_ago = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Notification
+        fields = ['id', 'verb', 'title', 'description', 'target_url', 'is_read', 'created_at', 'actor_name', 'time_ago']
+
+    def get_actor_name(self, obj):
+        if obj.actor:
+            return obj.actor.get_full_name() or obj.actor.username
+        return 'النظام'
+
+    def get_time_ago(self, obj):
+        from django.utils.timezone import now
+        diff = now() - obj.created_at
+        seconds = diff.total_seconds()
+        if seconds < 60:
+            return 'الآن'
+        elif seconds < 3600:
+            return f"منذ {int(seconds // 60)} دقيقة"
+        elif seconds < 86400:
+            return f"منذ {int(seconds // 3600)} ساعة"
+        else:
+            return f"منذ {int(seconds // 86400)} يوم"
