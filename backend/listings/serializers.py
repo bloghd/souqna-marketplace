@@ -66,18 +66,31 @@ class ListingSerializer(serializers.ModelSerializer):
             'createdAt', 'image', 'images', 'seller', 'category'
         ]
 
+    def _format_url(self, request, img_url):
+        if not img_url:
+            return "https://placehold.co/400x300?text=No+Image"
+        if str(img_url).startswith(('http://', 'https://')):
+            return str(img_url)
+        if request:
+            return request.build_absolute_uri(img_url)
+        return str(img_url)
+
     def get_image(self, obj):
         request = self.context.get('request')
         img = obj.images.filter(is_primary=True).first() or obj.images.first()
-        if img and request:
-            return request.build_absolute_uri(img.image.url)
+        if img and hasattr(img, 'image') and img.image:
+            url = getattr(img.image, 'url', str(img.image))
+            return self._format_url(request, url)
         return "https://placehold.co/400x300?text=No+Image"
 
     def get_images(self, obj):
         request = self.context.get('request')
-        if request:
-            return [request.build_absolute_uri(img.image.url) for img in obj.images.all()]
-        return []
+        result = []
+        for img in obj.images.all():
+            if hasattr(img, 'image') and img.image:
+                url = getattr(img.image, 'url', str(img.image))
+                result.append(self._format_url(request, url))
+        return result
 
     def get_createdAt(self, obj):
         return obj.created_at.strftime("%Y-%m-%d")

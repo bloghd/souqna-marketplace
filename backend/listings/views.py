@@ -1,3 +1,5 @@
+from django.core.cache import cache
+from django.db.models import F
 from django.db.models import Q
 from .models import Notification, Profile
 from rest_framework.decorators import api_view, permission_classes, parser_classes
@@ -118,8 +120,27 @@ def search_listings(request):
 @permission_classes([AllowAny])
 def listing_detail(request, slug):
     listing = get_object_or_404(Listing.objects.select_related('seller', 'category').prefetch_related('images'), slug=slug)
-    listing.views += 1
-    listing.save(update_fields=['views'])
+    
+    # التحقق من هوية المشاهد لمنع تكرار العداد عند الـ Refresh
+    is_seller = request.user.is_authenticated and request.user.id == listing.seller_id
+    
+    if not is_seller:
+        if request.user.is_authenticated:
+            cache_key = f"viewed_listing_{listing.id}_user_{request.user.id}"
+            # المستخدم المسجل: تحتسب مرة واحدة فقط دائماً (أو لمدة عام)
+            timeout = 60 * 60 * 24 * 365
+        else:
+            # الزائر غير المسجل: التعرف عليه بالـ IP لمنع سبام الـ Refresh
+            x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+            ip = x_forwarded_for.split(',')[0].strip() if x_forwarded_for else request.META.get('REMOTE_ADDR')
+            cache_key = f"viewed_listing_{listing.id}_ip_{ip}"
+            timeout = 60 * 60 * 24  # 24 ساعة
+
+        if not cache.get(cache_key):
+            cache.set(cache_key, True, timeout=timeout)
+            Listing.objects.filter(id=listing.id).update(views=F('views') + 1)
+            listing.views += 1
+
     serializer = ListingSerializer(listing, context={'request': request})
     return Response({"success": True, "data": serializer.data})
 
