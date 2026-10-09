@@ -42,7 +42,7 @@
 
             <div class="flex items-center gap-1.5 shrink-0">
               <a
-                :href="'https://api.whatsapp.com/send?text=' + encodeURIComponent((listing.title || '') + ' ' + (typeof window !== 'undefined' ? window.location.href : ''))"
+                :href="'https://api.whatsapp.com/send?text=' + encodeURIComponent((listing.title || '') + ' ' + shareUrl)"
                 target="_blank"
                 title="نشر على واتساب"
                 class="w-9 h-9 flex items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-600 transition-all"
@@ -213,6 +213,8 @@
 
 <script setup lang="ts">
 const route = useRoute()
+const requestUrl = useRequestURL()
+const shareUrl = computed(() => requestUrl.href)
 const router = useRouter()
 const authStore = useAuthStore()
 const chatStore = useChatStore()
