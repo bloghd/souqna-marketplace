@@ -142,3 +142,33 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.recipient.username} - {self.title}"
+
+
+class ListingReport(models.Model):
+    REASON_CHOICES = (
+        ('fraud', 'احتيال أو نصب'),
+        ('prohibited', 'سلعة أو خدمة محظورة'),
+        ('misleading', 'معلومات مضللة أو سعر وهمي'),
+        ('offensive', 'محتوى غير لائق أو مسيء'),
+        ('duplicate', 'إعلان مكرر أو سبام'),
+        ('other', 'سبب آخر'),
+    )
+
+    STATUS_CHOICES = (
+        ('pending', 'قيد المراجعة'),
+        ('resolved', 'تم اتخاذ إجراء'),
+        ('dismissed', 'تم التجاهل'),
+    )
+
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name='reports')
+    reporter = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='submitted_reports')
+    reason = models.CharField(max_length=30, choices=REASON_CHOICES, default='misleading')
+    details = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'بلاغ #{self.id} على {self.listing.title}'

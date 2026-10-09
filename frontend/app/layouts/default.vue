@@ -55,7 +55,12 @@
               </span>
             </NuxtLink>
 
-            <!-- رابط الحساب -->
+            <!-- زر الإدارة للمشرف -->
+            <NuxtLink v-if="authStore.user?.isAdmin" to="/admin" class="flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-lg transition-colors">
+              <Icon name="lucide:shield-check" class="w-4 h-4 text-amber-600" />
+              <span>لوحة الإدارة</span>
+            </NuxtLink>
+
             <NuxtLink to="/dashboard" class="flex items-center gap-2 text-gray-700 hover:text-primary-600 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors">
               <img :src="authStore.user?.avatar || `https://ui-avatars.com/api/?name=${authStore.user?.name || 'U'}&background=10b981&color=fff`" class="w-8 h-8 rounded-full" />
               <span class="font-medium text-sm">{{ authStore.user?.name?.split(" ")[0] || "حسابي" }}</span>

@@ -23,7 +23,11 @@ def login_view(request):
     if user and user.check_password(password):
         refresh = RefreshToken.for_user(user)
         serializer = SellerSerializer(user)
-        return Response({"success": True, "data": {"user": serializer.data, "token": str(refresh.access_token)}})
+        user_data = dict(serializer.data)
+        user_data['is_staff'] = user.is_staff
+        user_data['is_superuser'] = user.is_superuser
+        user_data['isAdmin'] = user.is_staff or user.is_superuser
+        return Response({"success": True, "data": {"user": user_data, "token": str(refresh.access_token)}})
     return Response({"success": False, "message": "البيانات غير صحيحة"}, status=401)
 
 @api_view(['GET'])

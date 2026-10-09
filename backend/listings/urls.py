@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import safe_views
+from . import admin_views
 
 urlpatterns = [
     # الصور وإحصائيات الإدارة
@@ -63,4 +64,19 @@ urlpatterns = [
     # الدردشة
     path('chats/', safe_views.get_chats, name='get_chats'),
     path('chats', safe_views.get_chats),
+
+    # لوحة الإدارة الشاملة (Admin Management)
+    path('admin/categories/create/', admin_views.admin_create_category, name='admin-category-create'),
+    path('admin/categories/<int:category_id>/update/', admin_views.admin_update_category, name='admin-category-update'),
+    path('admin/categories/<int:category_id>/delete/', admin_views.admin_delete_category, name='admin-category-delete'),
+    path('admin/listings/', admin_views.admin_get_listings, name='admin-listings'),
+    path('admin/listings/<int:listing_id>/status/', admin_views.admin_update_listing_status, name='admin-listing-status'),
+    path('admin/listings/<int:listing_id>/delete/', admin_views.admin_delete_listing, name='admin-listing-delete'),
+    path('admin/users/', admin_views.admin_get_users, name='admin-users'),
+    path('admin/users/create/', admin_views.admin_create_user, name='admin-user-create'),
+    path('listings/<int:listing_id>/report/', admin_views.create_listing_report, name='listing-report-create'),
+    path('admin/reports/', admin_views.admin_get_reports, name='admin-reports'),
+    path('admin/reports/<int:report_id>/dismiss/', admin_views.admin_dismiss_report, name='admin-report-dismiss'),
+    path('admin/reports/<int:report_id>/action/', admin_views.admin_take_report_action, name='admin-report-action'),
+    path('admin/users/<int:user_id>/toggle-status/', admin_views.admin_toggle_user_status, name='admin-user-toggle-status'),
 ]

@@ -1,14 +1,18 @@
 export default defineNuxtRouteMiddleware((to, from) => {
   const authStore = useAuthStore()
 
-  // إذا لم يكن مسجلاً الدخول أصلاً، يتم توجيهه لتسجيل الدخول
-  if (!authStore.isAuthenticated) {
+  if (!authStore.isAuthenticated && !authStore.token) {
     return navigateTo('/auth/login')
   }
 
-  // إذا كان مسجلاً ولكنه ليس مشرفاً، يتم منعه وتوجيهه للرئيسية
-  const user = authStore.user as any
-  if (!user || (!user.is_staff && !user.is_superuser)) {
+  const user = authStore.user
+  const hasAdminRole = Boolean(
+    user?.isAdmin || 
+    user?.is_staff || 
+    user?.is_superuser
+  )
+
+  if (!hasAdminRole) {
     return navigateTo('/')
   }
 })

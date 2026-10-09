@@ -15,9 +15,13 @@ class SellerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'name', 'phone', 'avatar', 'isVerified', 'joinDate']
+        fields = ['id', 'name', 'phone', 'avatar', 'isVerified', 'joinDate', 'isAdmin']
 
+    isAdmin = serializers.SerializerMethodField()
     phone = serializers.SerializerMethodField()
+
+    def get_isAdmin(self, obj):
+        return bool(obj.is_staff or obj.is_superuser)
 
     def get_phone(self, obj):
         try:
