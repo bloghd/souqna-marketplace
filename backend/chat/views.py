@@ -1,3 +1,5 @@
+from rest_framework.decorators import throttle_classes
+from listings.throttles import SendMessageRateThrottle
 from listings.models import Notification
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -22,6 +24,7 @@ def get_user_conversations(request):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([SendMessageRateThrottle])
 def conversation_messages(request, conversation_id):
     user = request.user
     conversation = get_object_or_404(

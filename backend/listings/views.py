@@ -1,3 +1,5 @@
+from rest_framework.decorators import throttle_classes
+from .throttles import LoginRateThrottle, CreateListingRateThrottle
 from django.core.cache import cache
 from django.db.models import F
 from django.db.models import Q
@@ -18,6 +20,7 @@ from .pagination import paginate_queryset_custom, StandardResultsSetPagination
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LoginRateThrottle])
 def login_view(request):
     email = request.data.get('email')
     password = request.data.get('password')
@@ -42,6 +45,7 @@ def get_categories(request):
 @api_view(['GET', 'POST'])
 @permission_classes([AllowAny])
 @parser_classes([MultiPartParser, FormParser])
+@throttle_classes([CreateListingRateThrottle])
 def listings_list(request):
     if request.method == 'GET':
         listings = Listing.objects.filter(status='available').select_related('seller', 'category').prefetch_related('images').order_by('-created_at')
