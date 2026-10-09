@@ -29,7 +29,7 @@
       >
         <div>
           <div class="aspect-[4/3] bg-gray-100 relative">
-            <img :src="item.image || 'https://via.placeholder.com/300'" class="w-full h-full object-cover" />
+            <img @error="$event.target.src = '/placeholder.svg'" :src="item.image || 'https://via.placeholder.com/300'" class="w-full h-full object-cover" />
             <button
               @click="favStore.toggleFavorite(item)"
               class="absolute top-2 left-2 w-8 h-8 rounded-full bg-white/90 text-red-500 flex items-center justify-center shadow-sm"
