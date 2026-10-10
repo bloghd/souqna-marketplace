@@ -678,8 +678,6 @@ def verify_email_view(request):
             })
 
     return Response({'success': False, 'message': 'انتهت صلاحية الرمز أو لم يتم العثور على طلب التسجيل، يرجى المحاولة من جديد'}, status=400)
-    except (User.DoesNotExist, PasswordResetCode.DoesNotExist):
-        return Response({'success': False, 'message': 'رمز التحقق غير صحيح أو انتهت صلاحيته'}, status=400)
 
 from django.utils import timezone
 from datetime import timedelta
