@@ -129,7 +129,7 @@ onUnmounted(() => {
 const handleVerify = async () => {
   errorMessage.value = ''
   successMessage.value = ''
-  
+
   const finalEmail = targetEmail.value.trim()
   if (!finalEmail) {
     errorMessage.value = 'البريد الإلكتروني مفقود، يرجى إعادة محاولة التسجيل.'
@@ -146,12 +146,25 @@ const handleVerify = async () => {
       }
     })
 
-    if (res?.success && res.data) {
-      if (process.client) sessionStorage.removeItem('pending_verify_email')
-      authStore.setAuth(res.data.user, res.data.token)
-      alert('تم تأكيد حسابك وتسجيل دخولك بنجاح!')
-      const redirectUrl = (route.query.redirect as string) || '/dashboard'
-      router.push(redirectUrl)
+    if (res?.success) {
+      successMessage.value = res.message || 'تم تأكيد الحساب بنجاح!'
+      
+      const user = res.user || res.data?.user
+      const token = res.tokens?.access || res.tokens?.token || res.token || res.data?.token || res.data?.tokens?.access
+
+      if (process.client) {
+        sessionStorage.removeItem('pending_verify_email')
+      }
+
+      if (user && token && authStore?.setAuth) {
+        authStore.setAuth(user, token)
+      }
+
+      const redirectUrl = (route.query.redirect as string) || '/profile'
+      
+      setTimeout(async () => {
+        await navigateTo(redirectUrl)
+      }, 700)
     } else {
       errorMessage.value = res?.message || 'رمز التحقق غير صحيح'
     }
@@ -160,6 +173,7 @@ const handleVerify = async () => {
   } finally {
     loading.value = false
   }
+}
 }
 
 const handleResendCode = async () => {
