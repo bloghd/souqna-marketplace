@@ -456,6 +456,20 @@ def password_reset_request(request):
     PasswordResetCode.objects.create(user=user, code=code)
 
     print('[PASSWORD RESET OTP] Email:', email, '| Code:', code)
+
+    try:
+        subject = 'رمز استعادة كلمة المرور - سوقنا'
+        message = f'مرحباً،\n\nرمز التحقق لإعادة تعيين كلمة المرور الخاصة بك هو: {code}\nصلاحية الرمز 15 دقيقة.'
+        send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [email],
+            fail_silently=False,
+        )
+    except Exception as e:
+        print('[EMAIL ERROR in Password Reset]:', str(e))
+
     return Response({'success': True, 'message': 'تم إرسال كود التحقق بنجاح'})
 
 
