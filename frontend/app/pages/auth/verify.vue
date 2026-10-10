@@ -160,11 +160,10 @@ const handleVerify = async () => {
         authStore.setAuth(user, token)
       }
 
-      const redirectUrl = (route.query.redirect as string) || '/profile'
-      
-      setTimeout(async () => {
-        await navigateTo(redirectUrl)
-      }, 700)
+      const redirectUrl = (route.query.redirect as string) || '/'
+      setTimeout(() => {
+        window.location.href = redirectUrl
+      }, 600)
     } else {
       errorMessage.value = res?.message || 'رمز التحقق غير صحيح'
     }
