@@ -1,8 +1,7 @@
 import { useAuthStore } from '~/stores/authStore'
 
 export const getApiBaseUrl = () => {
-  const config = useRuntimeConfig()
-  return config.public.apiBase || 'https://raafat.pythonanywhere.com/api/v1'
+  return 'https://raafat.pythonanywhere.com/api/v1'
 }
 
 export const useApi = () => {
