@@ -1,3 +1,4 @@
+from django.core.mail import send_mail
 from rest_framework.decorators import throttle_classes
 from .throttles import LoginRateThrottle, CreateListingRateThrottle
 from django.core.cache import cache
@@ -550,59 +551,55 @@ def delete_listing_image(request, image_id):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def register_view(request):
-    name = request.data.get('name', '').strip()
-    email = request.data.get('email', '').strip().lower()
-    phone = request.data.get('phone', '').strip()
-    location = request.data.get('location', '').strip()
-    password = request.data.get('password', '').strip()
-
-    if not name or not email or not phone or not password:
-        return Response({'success': False, 'message': 'جميع الحقول مطلوبة'}, status=400)
-
-    # التحقق من أن الإيميل غير مسجل مسبقاً
-    if User.objects.filter(email=email).exists():
-        return Response({'success': False, 'message': 'هذا البريد الإلكتروني مسجل بالفعل، يرجى تسجيل الدخول'}, status=400)
-
-    # إنشاء كود التحقق
-    code = str(random.randint(100000, 999999))
-
-    # حفظ بيانات التسجيل مؤقتاً في الكاش لمدة 15 دقيقة بدون لمس جدول User
-    cache_key = f'pending_registration_{email}'
-    registration_data = {
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'location': location,
-        'password': password,
-        'code': code
-    }
-    cache.set(cache_key, registration_data, timeout=900)
-
-    print(f'[REGISTRATION OTP] Email: {email} | Code: {code}')
-
-    # إرسال الكود عبر Gmail
-    subject = f'رمز تفعيل حسابك في سوقنا: {code}'
-    body = f"""مرحباً {name}،
-
-شكراً لتسجيلك في منصة سوقنا!
-رمز التفعيل الخاص بك هو: {code}
-
-أدخل هذا الرمز لتأكيد بريدك الإلكتروني وإنشاء حسابك.
-صلاحية الرمز 15 دقيقة.
-"""
     try:
-        send_mail(
-            subject,
-            body,
-            'سوقنا <rmm83468@gmail.com>',
-            [email],
-            fail_silently=False,
-        )
+        name = request.data.get('name', '').strip()
+        email = request.data.get('email', '').strip().lower()
+        phone = request.data.get('phone', '').strip()
+        location = request.data.get('location', '').strip()
+        password = request.data.get('password', '').strip()
+
+        if not name or not email or not phone or not password:
+            return Response({'success': False, 'message': 'جميع الحقول مطلوبة'}, status=400)
+
+        if User.objects.filter(email=email).exists():
+            return Response({'success': False, 'message': 'هذا البريد مسجل بالفعل، يرجى تسجيل الدخول'}, status=400)
+
+        # توليد الكود
+        code = str(random.randint(100000, 999999))
+
+        # حفظ البيانات في الكاش لمدة 15 دقيقة
+        cache_key = f'pending_registration_{email}'
+        registration_data = {
+            'name': name,
+            'email': email,
+            'phone': phone,
+            'location': location,
+            'password': password,
+            'code': code
+        }
+        cache.set(cache_key, registration_data, timeout=900)
+
+        print(f"==========================================")
+        print(f"[REGISTRATION OTP] Email: {email} | Code: {code}")
+        print(f"==========================================")
+
+        # محاولة إرسال الإيميل مع حماية من انهيار السيرفر لو حظره بايثون اني وير
+        try:
+            send_mail(
+                f'رمز تفعيل حسابك في سوقنا: {code}',
+                f'مرحباً {name}،
+رمز التفعيل الخاص بك هو: {code}',
+                'سوقنا <rmm83468@gmail.com>',
+                [email],
+                fail_silently=True,
+            )
+        except Exception as mail_err:
+            print(f"[MAIL ERROR] {mail_err}")
+
+        return Response({'success': True, 'message': 'تم إرسال رمز التحقق إلى بريدك الإلكتروني'})
     except Exception as e:
-        print(f"[EMAIL ERROR] {e}")
-
-    return Response({'success': True, 'message': 'تم إرسال رمز التحقق بنجاح إلى بريدك الإلكتروني'})
-
+        print(f"[REGISTER CRITICAL ERROR] {e}")
+        return Response({'success': False, 'message': f'حدث خطأ غير متوقع: {str(e)}'}, status=400)
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
