@@ -25,15 +25,20 @@ export const useListingStore = defineStore('listing', () => {
   async function fetchLatest(page = 1) {
     loading.value = true
     try {
-      const res = await $fetch<{data: Listing[], pagination?: PaginationInfo}>('/api/listings', {
+      const api = useApi()
+      const res: any = await api('/listings/', {
         query: {
           page: page.toString(),
           page_size: getResponsivePageSize().toString()
         }
       })
-      latestListings.value = res.data
-      if (res.pagination) {
-        pagination.value = res.pagination
+      if (Array.isArray(res)) {
+        latestListings.value = res
+      } else if (res.data) {
+        latestListings.value = Array.isArray(res.data) ? res.data : (res.data.results || [])
+        if (res.pagination) {
+          pagination.value = res.pagination
+        }
       }
     } catch (error) {
       console.error('فشل جلب الإعلانات', error)

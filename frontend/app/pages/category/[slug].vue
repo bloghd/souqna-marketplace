@@ -9,7 +9,7 @@
     </div>
 
     <!-- حالة الخطأ -->
-    <div v-else-if="error" class="text-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+    <div v-else-if="error || !data?.data?.category" class="text-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
       <Icon name="lucide:folder-x" class="w-16 h-16 text-gray-300 mx-auto mb-4" />
       <h2 class="text-2xl font-bold text-gray-900 mb-2">القسم غير موجود</h2>
       <p class="text-gray-500 mb-6">يبدو أنك تبحث عن قسم تم حذفه أو غير متوفر.</p>
@@ -17,17 +17,17 @@
     </div>
 
     <!-- عرض البيانات -->
-    <div v-else-if="data?.data" class="space-y-6">
+    <div v-else class="space-y-6">
       <!-- هيدر القسم -->
       <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
         <div class="flex items-center gap-4">
           <div class="w-14 h-14 bg-primary-50 text-primary-600 rounded-full flex items-center justify-center shrink-0">
-            <Icon :name="data.data.category.icon" class="w-7 h-7" />
+            <Icon :name="data.data.category.icon || 'lucide:tag'" class="w-7 h-7" />
           </div>
           <div>
             <h1 class="text-2xl font-bold text-gray-900">{{ data.data.category.name }}</h1>
             <p class="text-gray-500 text-sm">
-              {{ data.pagination?.total_count ?? data.data.listings.length }} إعلان متاح
+              {{ data.pagination?.total_count ?? (data.data.listings ? data.data.listings.length : 0) }} إعلان متاح
             </p>
           </div>
         </div>
@@ -37,7 +37,7 @@
       </div>
 
       <!-- الإعلانات -->
-      <div v-if="data.data.listings.length === 0" class="text-center py-16 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <div v-if="!data.data.listings || data.data.listings.length === 0" class="text-center py-16 bg-white rounded-2xl border border-gray-100 shadow-sm">
         <Icon name="lucide:package-open" class="w-12 h-12 text-gray-300 mx-auto mb-3" />
         <h3 class="text-lg font-bold text-gray-900">لا توجد إعلانات حالياً</h3>
         <p class="text-gray-500 text-sm">كن أول من ينشر إعلاناً في هذا القسم!</p>
@@ -64,7 +64,8 @@
 
 <script setup lang="ts">
 const route = useRoute()
-const slug = route.params.slug as string
+const rawSlug = route.params.slug as string
+const decodedSlug = computed(() => decodeURIComponent(rawSlug))
 const currentPage = ref(1)
 
 const pageSize = computed(() => {
@@ -74,12 +75,21 @@ const pageSize = computed(() => {
   return 16
 })
 
-const { data, pending, error, refresh } = await useFetch<any>(`/api/category-listings/${slug}`, {
-  query: computed(() => ({
-    page: currentPage.value,
-    page_size: pageSize.value
-  }))
-})
+const { data, pending, error } = await useAsyncData(
+  `category-${rawSlug}-${currentPage.value}`,
+  async () => {
+    const api = useApi()
+    return await api(`/category-listings/${encodeURIComponent(decodedSlug.value)}/`, {
+      query: {
+        page: currentPage.value,
+        page_size: pageSize.value
+      }
+    })
+  },
+  {
+    watch: [currentPage]
+  }
+)
 
 const changePage = (newPage: number) => {
   currentPage.value = newPage

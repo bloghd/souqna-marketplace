@@ -232,7 +232,7 @@ const listing = computed(() => {
 })
 
 const sellerPhone = computed(() => {
-  const p = listing.value?.seller?.phone
+  const p = listing.value?.phone || listing.value?.seller?.phone || listing.value?.seller_phone || listing.value?.contact_phone
   return (p && String(p).trim().length > 0) ? String(p).trim() : null
 })
 
