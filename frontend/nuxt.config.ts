@@ -63,7 +63,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     apiSecret: process.env.NUXT_API_SECRET || '', 
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api/v1',
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'https://raafat.pythonanywhere.com/api/v1',
       appName: process.env.NUXT_PUBLIC_APP_NAME || 'Souqna'
     }
   }
