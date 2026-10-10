@@ -187,3 +187,12 @@ KOYEB_APP_NAME = os.environ.get('KOYEB_APP_NAME')
 if KOYEB_APP_NAME:
     ALLOWED_HOSTS.append(f"{KOYEB_APP_NAME}.koyeb.app")
 ALLOWED_HOSTS.append('.koyeb.app')
+
+# --- Gmail SMTP Configuration ---
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'rmm83468@gmail.com'
+EMAIL_HOST_PASSWORD = 'utihhgqykiowyxhj'
+DEFAULT_FROM_EMAIL = 'سوقنا <rmm83468@gmail.com>'
