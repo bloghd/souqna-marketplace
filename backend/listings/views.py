@@ -559,41 +559,37 @@ def register_view(request):
     if not name or not email or not phone or not password:
         return Response({'success': False, 'message': 'جميع الحقول مطلوبة'}, status=400)
 
-    # فحص حالة المستخدم
-    existing_user = User.objects.filter(email=email).first()
-    if existing_user:
-        if existing_user.is_active:
-            return Response({'success': False, 'message': 'هذا البريد مسجل ومفعل بالفعل، يرجى تسجيل الدخول'}, status=400)
-        else:
-            # الحساب غير مفعل مسبقاً: تحديث البيانات وإرسال كود جديد
-            user = existing_user
-            user.first_name = name
-            user.set_password(password)
-            user.save()
-    else:
-        username = email.split('@')[0] + '_' + str(random.randint(100, 999))
-        user = User.objects.create_user(username=username, email=email, password=password, first_name=name)
-        user.is_active = False
-        user.save()
+    # التحقق من أن الإيميل غير مسجل مسبقاً
+    if User.objects.filter(email=email).exists():
+        return Response({'success': False, 'message': 'هذا البريد الإلكتروني مسجل بالفعل، يرجى تسجيل الدخول'}, status=400)
 
-    Profile.objects.update_or_create(user=user, defaults={'phone': phone})
-
-    # كود التحقق
+    # إنشاء كود التحقق
     code = str(random.randint(100000, 999999))
-    PasswordResetCode.objects.filter(user=user).delete()
-    PasswordResetCode.objects.create(user=user, code=code)
+
+    # حفظ بيانات التسجيل مؤقتاً في الكاش لمدة 15 دقيقة بدون لمس جدول User
+    cache_key = f'pending_registration_{email}'
+    registration_data = {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'location': location,
+        'password': password,
+        'code': code
+    }
+    cache.set(cache_key, registration_data, timeout=900)
 
     print(f'[REGISTRATION OTP] Email: {email} | Code: {code}')
 
-    # إرسال الكود بريدياً عبر Gmail
+    # إرسال الكود عبر Gmail
     subject = f'رمز تفعيل حسابك في سوقنا: {code}'
     body = f"""مرحباً {name}،
 
-شكراً لتسجيلك في سوقنا!
+شكراً لتسجيلك في منصة سوقنا!
 رمز التفعيل الخاص بك هو: {code}
 
-أدخل هذا الرمز لتفعيل حسابك بالكامل."""
-
+أدخل هذا الرمز لتأكيد بريدك الإلكتروني وإنشاء حسابك.
+صلاحية الرمز 15 دقيقة.
+"""
     try:
         send_mail(
             subject,
@@ -603,9 +599,10 @@ def register_view(request):
             fail_silently=False,
         )
     except Exception as e:
-        print(f"[EMAIL ERROR] Failed sending to {email}: {e}")
+        print(f"[EMAIL ERROR] {e}")
 
-    return Response({'success': True, 'message': 'تم إرسال رمز التحقق إلى بريدك الإلكتروني'})
+    return Response({'success': True, 'message': 'تم إرسال رمز التحقق بنجاح إلى بريدك الإلكتروني'})
+
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -616,24 +613,71 @@ def verify_email_view(request):
     if not email or not code:
         return Response({'success': False, 'message': 'البريد الإلكتروني وكود التحقق مطلوبان'}, status=400)
 
-    try:
-        user = User.objects.get(email=email)
-        reset_entry = PasswordResetCode.objects.filter(user=user, code=code).latest('created_at')
-        
+    cache_key = f'pending_registration_{email}'
+    registration_data = cache.get(cache_key)
+
+    # فحص الكاش للطلبات الجديدة
+    if registration_data:
+        if registration_data.get('code') != code:
+            return Response({'success': False, 'message': 'رمز التحقق غير صحيح، يرجى التأكد وإعادة المحاولة'}, status=400)
+
+        # الآن فقط يتم إنشاء الحساب رسمياً في قاعدة البيانات
+        if User.objects.filter(email=email).exists():
+            cache.delete(cache_key)
+            return Response({'success': False, 'message': 'هذا الحساب تم إنشاؤه مسبقاً'}, status=400)
+
+        name = registration_data['name']
+        username = email.split('@')[0] + '_' + str(random.randint(100, 999))
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=registration_data['password'],
+            first_name=name
+        )
         user.is_active = True
         user.save()
-        reset_entry.delete()
+
+        Profile.objects.update_or_create(
+            user=user,
+            defaults={'phone': registration_data.get('phone', '')}
+        )
+
+        # حذف البيانات المؤقتة بعد إنشاء الحساب
+        cache.delete(cache_key)
 
         refresh = RefreshToken.for_user(user)
         serializer = SellerSerializer(user)
         return Response({
             'success': True,
-            'message': 'تم تأكيد الحساب بنجاح!',
-            'data': {
-                'user': serializer.data,
-                'token': str(refresh.access_token)
-            }
+            'message': 'تم تأكيد وتفعيل الحساب بنجاح!',
+            'tokens': {
+                'access': str(refresh.access_token),
+                'refresh': str(refresh)
+            },
+            'user': serializer.data
         })
+
+    # التحقق العكسي للحسابات القديمة إن وجدت
+    user = User.objects.filter(email=email).first()
+    if user:
+        reset_entry = PasswordResetCode.objects.filter(user=user, code=code).order_by('-created_at').first()
+        if reset_entry:
+            user.is_active = True
+            user.save()
+            reset_entry.delete()
+            refresh = RefreshToken.for_user(user)
+            serializer = SellerSerializer(user)
+            return Response({
+                'success': True,
+                'message': 'تم تأكيد الحساب بنجاح!',
+                'tokens': {
+                    'access': str(refresh.access_token),
+                    'refresh': str(refresh)
+                },
+                'user': serializer.data
+            })
+
+    return Response({'success': False, 'message': 'انتهت صلاحية الرمز أو لم يتم العثور على طلب التسجيل، يرجى المحاولة من جديد'}, status=400)
     except (User.DoesNotExist, PasswordResetCode.DoesNotExist):
         return Response({'success': False, 'message': 'رمز التحقق غير صحيح أو انتهت صلاحيته'}, status=400)
 
