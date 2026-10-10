@@ -182,3 +182,8 @@ if db_from_env:
 
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+KOYEB_APP_NAME = os.environ.get('KOYEB_APP_NAME')
+if KOYEB_APP_NAME:
+    ALLOWED_HOSTS.append(f"{KOYEB_APP_NAME}.koyeb.app")
+ALLOWED_HOSTS.append('.koyeb.app')
