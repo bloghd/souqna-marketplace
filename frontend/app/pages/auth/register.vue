@@ -91,7 +91,13 @@ const handleRegister = async () => {
       errorMessage.value = res?.message || 'فشل التسجيل، تأكد من صحة البيانات'
     }
   } catch (err: any) {
-    errorMessage.value = err?.data?.message || err?.message || 'تعذر إتمام التسجيل، يرجى المحاولة لاحقاً'
+    // استخراج الرسالة العربية من السيرفر وتجاهل الأخطاء التقنية الخام
+    const serverMsg = err?.data?.message || err?.response?._data?.message || err?._data?.message
+    if (serverMsg) {
+      errorMessage.value = serverMsg
+    } else {
+      errorMessage.value = 'تعذر إتمام عملية التسجيل، يرجى التحقق من البيانات والمحاولة لاحقاً'
+    }
   } finally {
     loading.value = false
   }

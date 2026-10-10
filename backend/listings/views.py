@@ -547,6 +547,7 @@ def delete_listing_image(request, image_id):
 
 
 @api_view(['POST'])
+@api_view(['POST'])
 @permission_classes([AllowAny])
 def register_view(request):
     name = request.data.get('name', '').strip()
@@ -558,23 +559,53 @@ def register_view(request):
     if not name or not email or not phone or not password:
         return Response({'success': False, 'message': 'جميع الحقول مطلوبة'}, status=400)
 
-    if User.objects.filter(email=email).exists():
-        return Response({'success': False, 'message': 'هذا البريد الإلكتروني مسجل بالفعل'}, status=400)
-
-    # إنشاء كود تحقق مكون من 6 أرقام
-    code = str(random.randint(100000, 999999))
-    
-    # إنشاء المستخدم بحالة غير نشطة مؤقتاً أو حفظ كود التأكيد
-    username = email.split('@')[0] + '_' + str(random.randint(100, 999))
-    user = User.objects.create_user(username=username, email=email, password=password, first_name=name)
-    user.is_active = False
-    user.save()
+    # فحص حالة المستخدم
+    existing_user = User.objects.filter(email=email).first()
+    if existing_user:
+        if existing_user.is_active:
+            return Response({'success': False, 'message': 'هذا البريد مسجل ومفعل بالفعل، يرجى تسجيل الدخول'}, status=400)
+        else:
+            # الحساب غير مفعل مسبقاً: تحديث البيانات وإرسال كود جديد
+            user = existing_user
+            user.first_name = name
+            user.set_password(password)
+            user.save()
+    else:
+        username = email.split('@')[0] + '_' + str(random.randint(100, 999))
+        user = User.objects.create_user(username=username, email=email, password=password, first_name=name)
+        user.is_active = False
+        user.save()
 
     Profile.objects.update_or_create(user=user, defaults={'phone': phone})
+
+    # كود التحقق
+    code = str(random.randint(100000, 999999))
+    PasswordResetCode.objects.filter(user=user).delete()
     PasswordResetCode.objects.create(user=user, code=code)
 
     print(f'[REGISTRATION OTP] Email: {email} | Code: {code}')
-    return Response({'success': True, 'message': 'تم إرسال رمز التحقق بنجاح'})
+
+    # إرسال الكود بريدياً عبر Gmail
+    subject = f'رمز تفعيل حسابك في سوقنا: {code}'
+    body = f"""مرحباً {name}،
+
+شكراً لتسجيلك في سوقنا!
+رمز التفعيل الخاص بك هو: {code}
+
+أدخل هذا الرمز لتفعيل حسابك بالكامل."""
+
+    try:
+        send_mail(
+            subject,
+            body,
+            'سوقنا <rmm83468@gmail.com>',
+            [email],
+            fail_silently=False,
+        )
+    except Exception as e:
+        print(f"[EMAIL ERROR] Failed sending to {email}: {e}")
+
+    return Response({'success': True, 'message': 'تم إرسال رمز التحقق إلى بريدك الإلكتروني'})
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
