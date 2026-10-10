@@ -5,14 +5,15 @@ export const useCategoryStore = defineStore('category', () => {
   const categories = ref<Category[]>([])
   const loading = ref(false)
 
-  async function fetchCategories() {
-    if (categories.value.length) return // Caching
+  async function fetchCategories(force = false) {
+    if (categories.value.length && !force) return
     loading.value = true
     try {
-      const res = await $fetch<{data: Category[]}>('/api/categories')
-      categories.value = res.data
-    } catch (error) {
-      console.error('فشل جلب الفئات', error)
+      const api = useApi()
+      const res: any = await api('/categories/')
+      categories.value = Array.isArray(res) ? res : (res.data || [])
+    } catch (e) {
+      console.error('Failed to fetch categories:', e)
     } finally {
       loading.value = false
     }
