@@ -548,7 +548,6 @@ def delete_listing_image(request, image_id):
 
 
 @api_view(['POST'])
-@api_view(['POST'])
 @permission_classes([AllowAny])
 def register_view(request):
     try:
