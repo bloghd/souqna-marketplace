@@ -173,7 +173,6 @@ const handleVerify = async () => {
     loading.value = false
   }
 }
-}
 
 const handleResendCode = async () => {
   if (timeLeft.value > 0 || resending.value) return
