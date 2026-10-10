@@ -6,7 +6,7 @@
         <p class="text-sm text-gray-500 mt-1">إدارة إعلاناتك وحسابك الشخصي</p>
       </div>
       <NuxtLink
-        to="/listing/create"
+        to="/sell"
         class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2.5 px-4 rounded-xl transition shadow-sm"
       >
         <Icon name="lucide:plus" class="w-4 h-4" />
@@ -56,7 +56,7 @@
         <Icon name="lucide:package-open" class="w-12 h-12 text-gray-300 mx-auto mb-3" />
         <p class="text-gray-500 text-sm mb-4">لم تقم بنشر أي إعلانات حتى الآن</p>
         <NuxtLink
-          to="/listing/create"
+          to="/sell"
           class="inline-flex items-center gap-2 text-emerald-600 font-bold text-sm hover:underline"
         >
           نشر أول إعلان الآن &larr;
