@@ -564,10 +564,8 @@ def register_view(request):
         if User.objects.filter(email=email).exists():
             return Response({'success': False, 'message': 'هذا البريد مسجل بالفعل، يرجى تسجيل الدخول'}, status=400)
 
-        # توليد الكود
         code = str(random.randint(100000, 999999))
 
-        # حفظ البيانات في الكاش لمدة 15 دقيقة
         cache_key = f'pending_registration_{email}'
         registration_data = {
             'name': name,
@@ -583,7 +581,6 @@ def register_view(request):
         print(f"[REGISTRATION OTP] Email: {email} | Code: {code}")
         print(f"==========================================")
 
-        # محاولة إرسال الإيميل مع حماية من انهيار السيرفر لو حظره بايثون اني وير
         try:
             send_mail(
                 f'رمز تفعيل حسابك في سوقنا: {code}',
