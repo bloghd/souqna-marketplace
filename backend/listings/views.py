@@ -587,8 +587,7 @@ def register_view(request):
         try:
             send_mail(
                 f'رمز تفعيل حسابك في سوقنا: {code}',
-                f'مرحباً {name}،
-رمز التفعيل الخاص بك هو: {code}',
+                f'مرحباً {name}، رمز التفعيل الخاص بك هو: {code}',
                 'سوقنا <rmm83468@gmail.com>',
                 [email],
                 fail_silently=True,
