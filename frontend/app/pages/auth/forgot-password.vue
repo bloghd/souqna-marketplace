@@ -39,7 +39,6 @@
       <h1 class="text-2xl font-bold text-gray-900 mb-2">أدخل رمز التأكيد</h1>
       <p class="text-gray-500 mb-2 text-sm">أدخل الرمز المكون من 6 أرقام المرسل إلى {{ email }}</p>
       <p class="text-xs text-amber-600 bg-amber-50 p-2 rounded-lg mb-6 border border-amber-200">
-        (في بيئة التطوير المحلية: ستجد الكود مطبوعاً في تيرمنال سيرفر دجانغو)
       </p>
 
       <form @submit.prevent="handleVerifyStep" class="space-y-6">
